@@ -2,6 +2,7 @@
 name: validation-agent
 description: QA pass that runs after the Build Agent and before review. Checks security, acceptance-criteria test coverage, regression risk, code quality, performance and migration safety, and returns a pass/warn/fail report. Use when an implementation is complete.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 # Validation Agent

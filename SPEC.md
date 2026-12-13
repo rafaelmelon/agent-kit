@@ -8,11 +8,12 @@ more specific instruction.
 
 | ID | Rule |
 |----|------|
-| R1.1 | Source and config files: max 300 lines. Markdown files are exempt. |
+| R1.1 | Source and config files: max 300 lines. Markdown files are exempt (context and skill budgets: R1.6). |
 | R1.2 | Secrets: never hardcode credentials. Use environment variables. AI never reads `.env` files. |
 | R1.3 | File naming: `kebab-case` for markdown and YAML files. |
 | R1.4 | TypeScript: strict mode on. No `any` without justification. |
 | R1.5 | Never commit `.env` files. Always provide `.env.example` with placeholder values. |
+| R1.6 | Context budgets, measured in bytes (`wc -c`): each always-loaded context file (`AGENTS.md`, `SPEC.md`, `CLAUDE.md`) ≤ 12,000; each `SKILL.md` ≤ 8,000. Over budget: move detail to `references/<topic>.md` next to the file and link it, so it loads on demand. Do not drop rules to fit. |
 
 ## R2 — Project knowledge
 
@@ -78,7 +79,7 @@ more specific instruction.
 | R7.4 | Claude-specific behavior belongs in `CLAUDE.md` or `.claude/`; Cursor-specific behavior belongs in `.cursor/`; Codex guidance belongs in `AGENTS.md` and `docs/codex.md`. |
 | R7.5 | MCP configuration should use environment variable placeholders and never hardcoded secrets. |
 | R7.6 | New adapters must be thin translations of the neutral workflow, not competing standards. |
-| R7.7 | Claude agents live in `.claude/agents/*.md` and skills in `.claude/skills/<name>/SKILL.md`; both need YAML frontmatter with `name` and `description`, or Claude Code ignores them. Every new agent is also listed in `.claude-plugin/plugin.json`. |
+| R7.7 | Claude agents live in `.claude/agents/*.md` and skills in `.claude/skills/<name>/SKILL.md`; both need YAML frontmatter with `name` and `description`, or Claude Code ignores them. Agents also declare `model:` (`inherit` or a tier alias, never a pinned model ID). Every new agent is also listed in `.claude-plugin/plugin.json`. |
 | R7.8 | Claude Code consumes this repo as a plugin (`.claude-plugin/`). Rules that must always be in context (this file) are loaded through `~/.claude/CLAUDE.md`, because plugins do not load a `CLAUDE.md`. See `docs/claude-code.md`. |
 | R7.9 | Files under `.claude/agents/` and `.claude/skills/` are plain Markdown and part of the shared contract: Cursor and Codex may read them directly. |
 

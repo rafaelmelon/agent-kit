@@ -106,9 +106,9 @@ hook; every other agent opens it itself.
 - New Cursor rule: `.cursor/rules/<name>.mdc`.
 - New Claude command: `.claude/commands/<name>.md`.
 - New Claude skill: `.claude/skills/<name>/SKILL.md`, with `name` and
-  `description` frontmatter.
-- New Claude agent: `.claude/agents/<name>.md`, with `name` and `description`
-  frontmatter, and listed in `.claude-plugin/plugin.json`.
+  `description` frontmatter, within the `SPEC.md` R1.6 budget.
+- New Claude agent: `.claude/agents/<name>.md`, with `name`, `description`
+  and `model` frontmatter, and listed in `.claude-plugin/plugin.json`.
 
 ## Document Precedence
 

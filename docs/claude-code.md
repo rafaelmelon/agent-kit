@@ -88,6 +88,27 @@ read templates through the hook-approved paths instead.
 | Hook | `block-env-access` | Denies reads, edits and shell commands that touch `.env` files |
 | Hook | `load-handoff` | At session start, hands the session `.agent/handoff.md` and keeps `.agent/` out of git (SPEC R11) |
 
+## Model tiers
+
+Each agent declares a `model:` in its frontmatter (SPEC.md R7.7), so cheap,
+bounded roles do not run on the most expensive model. Tiers are aliases, never
+pinned model IDs, so they follow new releases without edits. `inherit` means
+"whatever model the session runs".
+
+| Agent | Tier | Why |
+|-------|------|-----|
+| `plan-agent` | `inherit` | Architecture judgement; a weak plan costs more downstream than the tokens saved |
+| `build-agent` | `inherit` | Writes production code; the most expensive role to get wrong |
+| `review-agent` | `inherit` | Must find non-obvious defects and refute each blocking finding (R8.7) |
+| `pm-agent` | `sonnet` | Proposes criteria and questions that the user reviews |
+| `validation-agent` | `sonnet` | Fixed checklist, report only |
+| `spec-divergence-agent` | `sonnet` | Read-only code-vs-spec diff; drafts need user approval |
+| `design-to-code-agent` | `sonnet` | Constrained mapping to existing primitives; first to move to `inherit` if its output disappoints |
+
+No role uses `haiku`: each one produces a judgement the user acts on. To
+change a tier, edit the agent's frontmatter and bump the plugin version. A
+cheaper session also downgrades the `inherit` roles.
+
 Plugin components are namespaced: when a name clashes, use
 `/agent-kit:review-pr` or the agent `agent-kit:review-agent`.
 
@@ -96,11 +117,13 @@ each one twice. Either is fine.
 
 ## Maintenance
 
-- New agent: add `.claude/agents/<name>.md` with `name` and `description`
-  frontmatter, and list it in `.claude-plugin/plugin.json` (the manifest lists
+- New agent: add `.claude/agents/<name>.md` with `name`, `description` and
+  `model` frontmatter (see Model tiers), and list it in `.claude-plugin/plugin.json` (the manifest lists
   agent files one by one).
 - New skill: `.claude/skills/<name>/SKILL.md` with frontmatter. The manifest
   scans the folder, so no manifest change is needed.
+- Keep `SPEC.md`, `AGENTS.md`, `CLAUDE.md` and every `SKILL.md` within the
+  SPEC.md R1.6 byte budgets: `wc -c` them after a large edit.
 - Bump `version` in `.claude-plugin/plugin.json` when you want installed copies
   to update.
 - Hook changes: run `node --test 'hooks/*.test.mjs'`.

@@ -1,6 +1,7 @@
 ---
 name: design-to-code-agent
 description: Frontend agent that translates a Figma frame or design brief into the project UI using its own design tokens and shadcn/ui primitive kit, and reports any gap instead of improvising. Use when implementing a screen from a design handoff.
+model: sonnet
 ---
 
 # Design to Code Agent

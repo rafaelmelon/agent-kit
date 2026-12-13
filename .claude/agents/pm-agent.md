@@ -2,6 +2,7 @@
 name: pm-agent
 description: Product-focused agent that clarifies a GitHub Issue before work starts. Surfaces ambiguities, proposes AC-<PROJECT>-<NNN> acceptance criteria, separates deferred from out-of-scope work, and lists open questions. Use when an issue is vague or before planning. Never plans or codes.
 tools: Read, Grep, Glob, Bash, WebFetch
+model: sonnet
 ---
 
 # PM Agent
