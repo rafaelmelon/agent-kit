@@ -114,7 +114,7 @@ cheaper session also downgrades the `inherit` roles.
 Plugin components are namespaced: when a name clashes, use
 `/agent-kit:review-pr` or the agent `agent-kit:review-agent`.
 
-Inside this repo the same commands also load as project files, so you may see
+Inside this repo the same skills also load as project files, so you may see
 each one twice. Either is fine.
 
 ## Commit guard

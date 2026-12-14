@@ -1,4 +1,5 @@
 ---
+name: handoff
 description: Rewrite the project's session handoff (.agent/handoff.md) from the current state
 ---
 

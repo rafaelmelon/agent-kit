@@ -19,8 +19,8 @@ must not introduce a competing workflow.
 | Tool | Adapter files | Purpose |
 |------|---------------|---------|
 | Codex | `AGENTS.md`, `docs/codex.md` | Plain Markdown instructions and Codex workflow notes |
-| Cursor | `.cursor/rules/`, `.cursor/commands/`, `.cursor/mcp.json` | Native rules, commands, and MCP config |
-| Claude Code | `CLAUDE.md`, `.claude/`, `.claude-plugin/`, `hooks/` | Plugin with commands, skills, agents and hooks; global rules via `~/.claude/CLAUDE.md` (see `docs/claude-code.md`) |
+| Cursor | `.cursor/rules/`, `.cursor/mcp.json`; workflows from `.claude/skills/` | Native rules and MCP config; Cursor loads the shared skills itself |
+| Claude Code | `CLAUDE.md`, `.claude/`, `.claude-plugin/`, `hooks/` | Plugin with skills, agents and hooks; global rules via `~/.claude/CLAUDE.md` (see `docs/claude-code.md`) |
 
 The root `.mcp.json` remains available for tools that support a shared MCP
 configuration. Cursor gets its own `.cursor/mcp.json` because Cursor expects
@@ -30,8 +30,9 @@ project-specific MCP config there.
 
 - Keep provider-specific wording in provider-specific files.
 - Keep core workflow changes in `docs/workflow.md` first.
-- When a command changes, update all supported command adapters with the same
-  behavioral contract.
+- Workflows exist once, as skills in `.claude/skills/`. Never copy one into a
+  tool-specific folder; `npm run validate` fails on `.cursor/commands/` or
+  `.claude/commands/`.
 - Prefer references to neutral docs over copying long sections.
 - `model:` in agent frontmatter is honoured only by Claude Code; Cursor and
   Codex ignore it and pick the model per chat or session.

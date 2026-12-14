@@ -38,13 +38,11 @@ agent-kit/
 ├── .mcp.json               # Shared MCP config for tools that support it
 │
 ├── .cursor/                # Cursor adapter
-│   ├── commands/           # Cursor custom slash commands
 │   ├── rules/              # Cursor project rules (.mdc)
 │   └── mcp.json            # Cursor MCP configuration
 │
 ├── .claude/                # Claude Code adapter (shared Markdown)
-│   ├── commands/           # Claude slash commands
-│   ├── skills/             # Skills (YAML frontmatter + SKILL.md)
+│   ├── skills/             # Workflows and skills (SKILL.md), run as /<name> in Claude Code and Cursor
 │   └── agents/             # Agent roles (YAML frontmatter)
 │
 ├── .claude-plugin/         # Claude Code plugin + marketplace manifest
@@ -79,7 +77,8 @@ Use `AGENTS.md` and `SPEC.md` as the neutral source of truth. Tool-specific
 files should adapt those instructions to a particular agent without changing the
 workflow contract.
 
-For Cursor, use `.cursor/rules`, `.cursor/commands`, and `.cursor/mcp.json`.
+For Cursor, use `.cursor/rules` and `.cursor/mcp.json`; Cursor loads the
+workflows from `.claude/skills/`.
 See `docs/cursor.md`.
 
 For Codex, use `AGENTS.md` as the primary contract and see `docs/codex.md` for
@@ -103,10 +102,8 @@ hook; every other agent opens it itself.
 - New neutral rule: add a section to `SPEC.md`.
 - New workflow: document it in `docs/workflow.md`, then add adapter commands.
 - New Codex guidance: `AGENTS.md` or `docs/codex.md`.
-- New Cursor command: `.cursor/commands/<name>.md`.
 - New Cursor rule: `.cursor/rules/<name>.mdc`.
-- New Claude command: `.claude/commands/<name>.md`.
-- New Claude skill: `.claude/skills/<name>/SKILL.md`, with `name` and
+- New workflow or skill (Claude Code and Cursor): `.claude/skills/<name>/SKILL.md`, with `name` and
   `description` frontmatter, within the `SPEC.md` R1.6 budget.
 - New Claude agent: `.claude/agents/<name>.md`, with `name`, `description`
   and `model` frontmatter, and listed in `.claude-plugin/plugin.json`.

@@ -75,7 +75,7 @@ more specific instruction.
 |----|------|
 | R7.1 | `AGENTS.md` is the neutral entrypoint for Codex and any agent that supports plain Markdown instructions. |
 | R7.2 | Cursor-native rules live in `.cursor/rules/*.mdc`; keep them concise and reference the neutral docs instead of duplicating everything. |
-| R7.3 | Cursor-native commands live in `.cursor/commands/*.md`; Claude-native commands live in `.claude/commands/*.md`. Commands with the same name should describe the same workflow. |
+| R7.3 | Workflows (`/plan-issue`, ...) live once, as skills in `.claude/skills/<name>/SKILL.md`; Claude Code and Cursor both run them as `/<name>`. No copies in `.cursor/commands/` or `.claude/commands/`. |
 | R7.4 | Claude-specific behavior belongs in `CLAUDE.md` or `.claude/`; Cursor-specific behavior belongs in `.cursor/`; Codex guidance belongs in `AGENTS.md` and `docs/codex.md`. |
 | R7.5 | MCP configuration should use environment variable placeholders and never hardcoded secrets. |
 | R7.6 | New adapters must be thin translations of the neutral workflow, not competing standards. |

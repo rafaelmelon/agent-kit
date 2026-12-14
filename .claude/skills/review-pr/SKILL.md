@@ -1,4 +1,5 @@
 ---
+name: review-pr
 description: Review a GitHub pull request against its issue's acceptance criteria, the project spec and SPEC.md, verifying blocking findings before reporting
 argument-hint: <pr-number> [owner/repo]
 ---
@@ -7,7 +8,7 @@ argument-hint: <pr-number> [owner/repo]
 
 Review a pull request against the project spec and acceptance criteria.
 
-Arguments: $ARGUMENTS
+Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
 ## Usage
 

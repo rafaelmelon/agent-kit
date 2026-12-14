@@ -126,7 +126,8 @@ neutral contract.
 ### 2. Tool Adapters
 
 - **Codex**: use `AGENTS.md` as the primary contract. See `docs/codex.md`.
-- **Cursor**: use `.cursor/rules`, `.cursor/commands`, and `.cursor/mcp.json`.
+- **Cursor**: use `.cursor/rules` and `.cursor/mcp.json`; workflows load from
+  `.claude/skills/`.
   See `docs/cursor.md`.
 - **Claude Code**: install as a plugin and load `SPEC.md` globally. See
   [docs/claude-code.md](docs/claude-code.md).
@@ -165,18 +166,19 @@ agent-kit/
 │   ├── guard.mjs           # Commit guard rules (tested in guard.test.mjs)
 │   └── guard-diff.mjs      # Builds the diff the guard judges
 ├── scripts/
-│   └── guard.mjs           # Commit guard for CI: --base <ref>
+│   ├── guard.mjs           # Commit guard for CI: --base <ref>
+│   └── validate.mjs        # Repo checks: npm run validate
+├── .github/workflows/ci.yml  # Tests, validate and guard on every PR
 ├── .cursor/
-│   ├── commands/           # Cursor custom commands
 │   ├── rules/              # Cursor project rules
 │   └── mcp.json            # Cursor MCP config
 ├── .claude/
-│   ├── commands/
-│   │   ├── plan-issue.md   # Plan from a GitHub Issue
-│   │   ├── update-spec.md  # Sync project spec after a feature
-│   │   ├── review-pr.md    # Review a PR, verifying findings
-│   │   └── fix-review.md   # Close one review round
 │   ├── skills/
+│   │   ├── plan-issue/     # /plan-issue: plan from a GitHub Issue
+│   │   ├── review-pr/      # /review-pr: review a PR, verifying findings
+│   │   ├── fix-review/     # /fix-review: close one review round
+│   │   ├── update-spec/    # /update-spec: sync the project spec
+│   │   ├── handoff/        # /handoff: rewrite .agent/handoff.md
 │   │   ├── github/         # GitHub Issues, PRs, Actions
 │   │   ├── vercel/         # Deploy, logs, env vars
 │   │   ├── supabase/       # Database, migrations, RLS, auth
@@ -205,10 +207,8 @@ agent-kit/
 | New neutral rule | `SPEC.md` |
 | New neutral workflow | `docs/workflow.md` |
 | New Codex instruction | `AGENTS.md` or `docs/codex.md` |
-| New Cursor command | `.cursor/commands/<name>.md` |
 | New Cursor rule | `.cursor/rules/<name>.mdc` |
-| New Claude command | `.claude/commands/<name>.md` |
-| New Claude skill | `.claude/skills/<name>/SKILL.md` |
+| New workflow or skill | `.claude/skills/<name>/SKILL.md` (Claude Code and Cursor) |
 | New Claude agent | `.claude/agents/<name>.md` + entry in `.claude-plugin/plugin.json` |
 
 Keep adapter files thin. The workflow should remain understandable to an AI

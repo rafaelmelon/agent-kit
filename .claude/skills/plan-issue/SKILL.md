@@ -1,4 +1,5 @@
 ---
+name: plan-issue
 description: Generate an implementation plan from a GitHub Issue, post it on the issue, and wait for confirmation before any code
 argument-hint: <issue-number> [owner/repo]
 ---
@@ -7,7 +8,7 @@ argument-hint: <issue-number> [owner/repo]
 
 Generate an implementation plan from a GitHub Issue.
 
-Arguments: $ARGUMENTS
+Arguments: $ARGUMENTS (the text typed after `/plan-issue`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
 ## Usage
 
