@@ -33,6 +33,8 @@ project-specific MCP config there.
 - When a command changes, update all supported command adapters with the same
   behavioral contract.
 - Prefer references to neutral docs over copying long sections.
+- `model:` in agent frontmatter is honoured only by Claude Code; Cursor and
+  Codex ignore it and pick the model per chat or session.
 - Use environment variable placeholders for MCP and CLI examples.
 - Never store secrets, tokens, project credentials, or local `.env` values.
 

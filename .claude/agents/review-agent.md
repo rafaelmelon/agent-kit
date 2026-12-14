@@ -2,6 +2,7 @@
 name: review-agent
 description: Independent code reviewer that checks a pull request against its issue's acceptance criteria, the project spec and SPEC.md, and verifies every blocking finding before reporting it. Use for PR review, ideally from a session that did not write the code.
 tools: Read, Grep, Glob, Bash, WebFetch
+model: inherit
 ---
 
 # Review Agent

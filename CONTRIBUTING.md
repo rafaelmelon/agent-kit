@@ -24,7 +24,8 @@ This document covers conventions for working in this tooling repo itself. For pr
 
 1. Create `.claude/agents/<name>.md`
 2. Start it with YAML frontmatter: `name`, `description` (when to delegate),
-   and optionally `tools`
+   `model` (`inherit` or a tier alias, see `SPEC.md` R7.7), and optionally
+   `tools`
 3. Define: role, responsibilities, inputs, outputs, constraints
 4. List the file under `agents` in `.claude-plugin/plugin.json`
 

@@ -1,6 +1,7 @@
 ---
 name: build-agent
 description: Implementation agent that executes an approved plan step by step in an isolated branch or worktree, writes the planned tests, and runs type check, lint and tests. Use only after the user has confirmed a plan.
+model: inherit
 ---
 
 # Build Agent

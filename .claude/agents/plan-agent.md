@@ -2,6 +2,7 @@
 name: plan-agent
 description: Software architect that turns a GitHub Issue or a set of acceptance criteria into a minimal delta plan, with a test per criterion and a verification pass. Use before any implementation starts. Plans only, never writes code.
 tools: Read, Grep, Glob, Bash, WebFetch
+model: inherit
 ---
 
 # Plan Agent
