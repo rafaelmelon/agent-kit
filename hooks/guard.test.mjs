@@ -204,3 +204,34 @@ test("the CI script judges a branch range and exits 1 with findings", (t) => {
   const green = spawnSync("node", [CLI, "--base", "main", "--cwd", dir], { env: GIT_ENV, encoding: "utf8" });
   assert.equal(green.status, 0, green.stderr);
 });
+
+test("the hook judges only what the commit records, not stray files", (t) => {
+  const { git, write, hook } = fixtureRepo(t);
+  write("src/wip.test.ts", `${TEST_ONLY}\n`);
+  write("src/math.ts", "export const add = (a, b) => a + b + 0;\n");
+  assert.equal(hook("git add src/math.ts && git commit -m x"), "");
+  assert.equal(hook("git commit -am x"), "");
+  write("src/other.ts", `${TS_IGNORE}\n`);
+  git("add", "src/other.ts");
+  assert.equal(hook("git commit -m x src/math.ts"), "");
+  assert.match(reasonOf(hook("git commit -m x")), /src\/other\.ts:1 \[type-or-lint-suppression\]/);
+  write("src/math.ts", `${TS_IGNORE}\n`);
+  assert.match(reasonOf(hook("git add src/math.ts && git commit -m x src/math.ts")), /src\/math\.ts:1/);
+  assert.equal(git("status", "--porcelain", "src/math.ts").trim(), "M src/math.ts");
+});
+
+test("a trailer excepts a lowered threshold in JSON, which cannot hold guard-allow", (t) => {
+  const { git, write, hook } = fixtureRepo(t);
+  write("package.json", '{\n  "jest": { "coverageThreshold": { "global": {\n    "lines": 90\n  } } }\n}\n');
+  git("add", "package.json");
+  git("commit", "-q", "-m", "coverage");
+  write("package.json", '{\n  "jest": { "coverageThreshold": { "global": {\n    "lines": 80\n  } } }\n}\n');
+  git("add", "package.json");
+  const denied = reasonOf(hook("git commit -m lower"));
+  assert.match(denied, /package\.json:3 \[lowered-coverage-threshold\]/);
+  assert.match(denied, /JSON cannot hold comments/);
+  assert.equal(hook('git commit -m lower -m "Guard-Allow: package.json: migration needs a lower bar for a week"'), "");
+  write("src/math.ts", `${TS_IGNORE}\n`);
+  git("add", "src/math.ts");
+  assert.match(reasonOf(hook('git commit -m x -m "Guard-Allow: src/math.ts: a trailer is not enough here"')), /src\/math\.ts:1/);
+});

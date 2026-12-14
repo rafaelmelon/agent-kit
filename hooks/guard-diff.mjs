@@ -1,19 +1,23 @@
 // Builds the changes hooks/guard.mjs judges, straight from git:
-// - "staged":   what `git commit` would record (the index against HEAD);
-// - "worktree": the working tree and untracked files against HEAD, for
-//               `git commit -a`, `git commit <paths>` or `git add ... && git commit`;
-// - "range":    `<base>...HEAD`, for CI.
+// - "staged": what `git commit` would record (an index against HEAD). For
+//             `git add ... && git commit`, `commit -a` or `commit <paths>`, the
+//             index is a temporary copy with those steps replayed on it
+//             (simulateIndex), so files the commit leaves out are not judged;
+// - "range":  `<base>...HEAD`, for CI.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import { parseAddedLines } from "./guard.mjs";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-function gitIn(cwd) {
+function gitIn(cwd, indexFile) {
+  const env = indexFile ? { ...process.env, GIT_INDEX_FILE: indexFile } : process.env;
   return (...args) =>
     execFileSync("git", ["-c", "core.quotePath=false", ...args], {
       cwd,
+      env,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
       stdio: ["ignore", "pipe", "ignore"],
@@ -26,6 +30,11 @@ function tryGit(git, ...args) {
   } catch {
     return null;
   }
+}
+
+/** The repository root for a directory; throws outside a work tree. */
+export function repoTop(cwd) {
+  return gitIn(cwd)("rev-parse", "--show-toplevel").trim();
 }
 
 function resolveBase(git, mode, { base, amend }) {
@@ -52,40 +61,46 @@ function parseNameStatus(output) {
   return entries.filter((e) => ["A", "M", "D", "R"].includes(e.status));
 }
 
-function untracked(git, cwd) {
-  const paths = git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean);
-  return paths.map((path) => {
-    const text = readFileSync(join(cwd, path), "utf8");
-    const added = text.split("\n").map((t, i) => ({ line: i + 1, text: t }));
-    return { status: "A", oldPath: path, path, added, before: "", after: text };
-  });
+/**
+ * Builds the index a commit would record, without touching the real one:
+ * copies the index (or starts from HEAD for `commit <paths>`), then replays
+ * the staging steps on the copy. Each step is `{ cwd, args }`, a git command
+ * that only writes the index. Returns the copy's path.
+ */
+export function simulateIndex({ cwd, fromHead = false, steps = [] }) {
+  const git = gitIn(cwd);
+  const top = git("rev-parse", "--show-toplevel").trim();
+  const real = git("rev-parse", "--git-path", "index").trim();
+  const copy = join(mkdtempSync(join(tmpdir(), "agent-kit-guard-")), "index");
+  const sim = gitIn(top, copy);
+  if (fromHead) sim("read-tree", tryGit(git, "rev-parse", "--verify", "-q", "HEAD^{commit}")?.trim() || EMPTY_TREE);
+  else if (existsSync(isAbsolute(real) ? real : join(cwd, real))) copyFileSync(isAbsolute(real) ? real : join(cwd, real), copy);
+  for (const step of steps) gitIn(step.cwd, copy)(...step.args);
+  return copy;
 }
 
 /**
  * Collects the changes for a mode. `cwd` must be inside a git work tree;
  * anything else throws, and callers treat that as "nothing to check".
  */
-export function collectChanges({ cwd, mode = "staged", base = "origin/main", amend = false }) {
-  const top = gitIn(cwd)("rev-parse", "--show-toplevel").trim();
-  const git = gitIn(top);
+export function collectChanges({ cwd, mode = "staged", base = "origin/main", amend = false, indexFile, pathspecs = [] }) {
+  const top = repoTop(cwd);
+  // Pathspecs are relative to cwd; git still prints paths from the top.
+  const git = gitIn(pathspecs.length ? cwd : top, indexFile);
+  const limit = pathspecs.length ? ["--", ...pathspecs] : [];
   const from = resolveBase(git, mode, { base, amend });
-  const range = mode === "range" ? [from, "HEAD"] : mode === "staged" ? ["--cached", from] : [from];
+  const range = mode === "range" ? [from, "HEAD"] : ["--cached", from];
   const common = ["diff", "--no-color", "--no-ext-diff", "-M", ...range];
-  const entries = parseNameStatus(git(...common, "--name-status", "-z"));
-  const added = parseAddedLines(git(...common, "-U0", "--src-prefix=a/", "--dst-prefix=b/"));
+  const entries = parseNameStatus(git(...common, "--name-status", "-z", ...limit));
+  const added = parseAddedLines(git(...common, "-U0", "--src-prefix=a/", "--dst-prefix=b/", ...limit));
   const show = (spec) => tryGit(git, "show", spec) ?? "";
-  const afterOf = (path) => {
-    if (mode === "range") return () => show(`HEAD:${path}`);
-    if (mode === "staged") return () => show(`:${path}`);
-    return () => (existsSync(join(top, path)) ? readFileSync(join(top, path), "utf8") : "");
-  };
+  const afterOf = (path) => (mode === "range" ? () => show(`HEAD:${path}`) : () => show(`:${path}`));
   const changes = entries.map((e) => ({
     ...e,
     added: added.get(e.path) ?? [],
     before: e.status === "A" || from === EMPTY_TREE ? "" : () => show(`${from}:${e.oldPath}`),
     after: e.status === "D" ? "" : afterOf(e.path),
   }));
-  if (mode === "worktree") changes.push(...untracked(git, top));
   return changes;
 }
 

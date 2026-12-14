@@ -1,16 +1,24 @@
 #!/usr/bin/env node
 // PreToolUse hook on Bash (SPEC.md R8.10): denies git calls that skip git
 // hooks, and commits that lower the quality bar (hooks/guard.mjs).
-import { resolve } from "node:path";
+import { rmSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { bypassesHooks, commitOptions, gitCalls } from "./git-command.mjs";
-import { collectChanges } from "./guard-diff.mjs";
+import { collectChanges, repoTop, simulateIndex } from "./guard-diff.mjs";
 import { findings, formatFindings } from "./guard.mjs";
 
 const NO_VERIFY =
   "Blocked by agent-kit: --no-verify (or commit -n) skips the repository's git hooks (SPEC.md R8.10). " +
   "Run the command without it and fix what the hooks report. If a hook itself is broken, stop and tell the user.";
 
-const STAGING = new Set(["add", "rm", "mv", "stage"]);
+const INTERACTIVE = new Set(["-p", "--patch", "-i", "--interactive", "-e", "--edit"]);
+
+/** The index-only git command that reproduces a staging call, or null when it cannot be replayed. */
+function replay(call) {
+  if ((call.sub === "add" || call.sub === "stage") && !call.args.some((a) => INTERACTIVE.has(a))) return ["add", ...call.args];
+  if (call.sub === "rm") return ["rm", "--cached", "-q", "--ignore-unmatch", ...call.args.filter((a) => a !== "--cached")];
+  return null;
+}
 
 function guardReason(list, messageReadable) {
   const fileLevel = list.some((f) => f.line === null);
@@ -21,7 +29,8 @@ function guardReason(list, messageReadable) {
     "Blocked by agent-kit guard (SPEC.md R8.10): this commit lowers the quality bar instead of fixing the code.\n\n" +
     `${formatFindings(list)}\n\n` +
     "Fix the code. For an exception the user wants, put `guard-allow: <reason>` (at least 10 characters) on the flagged line, " +
-    "or, for a whole-file finding, add a `Guard-Allow: <path>: <reason>` trailer to the commit message." +
+    "or, for a whole-file finding or a JSON file (JSON cannot hold comments: never add one), " +
+    "add a `Guard-Allow: <path>: <reason>` trailer to the commit message." +
     unreadable
   );
 }
@@ -32,9 +41,23 @@ function commitReason(command, cwd) {
   if (index === -1) return null;
   const commit = calls[index];
   const options = commitOptions(commit.args);
-  const stagedEarlier = calls.slice(0, index).some((c) => STAGING.has(c.sub));
-  const mode = options.all || options.paths || stagedEarlier ? "worktree" : "staged";
-  const changes = collectChanges({ cwd: resolve(commit.cwd), mode, amend: options.amend });
+  const dir = resolve(commit.cwd);
+  const top = repoTop(dir);
+  const steps = calls
+    .slice(0, index)
+    .filter((c) => repoTop(resolve(c.cwd)) === top)
+    .map((c) => ({ cwd: resolve(c.cwd), args: replay(c) }))
+    .filter((s) => s.args);
+  if (options.all) steps.push({ cwd: top, args: ["add", "-u"] });
+  const only = options.pathspecs.length > 0 && !options.include;
+  if (options.pathspecs.length) steps.push({ cwd: dir, args: ["add", "--", ...options.pathspecs] });
+  const indexFile = steps.length ? simulateIndex({ cwd: dir, steps }) : undefined;
+  let changes;
+  try {
+    changes = collectChanges({ cwd: dir, amend: options.amend, indexFile, pathspecs: only ? options.pathspecs : [] });
+  } finally {
+    if (indexFile) rmSync(dirname(indexFile), { recursive: true, force: true });
+  }
   const message = options.messages.join("\n\n");
   const list = findings(changes, { message });
   if (!list.length) return null;

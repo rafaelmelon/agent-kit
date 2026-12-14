@@ -134,17 +134,22 @@ commit when it finds one of these (SPEC.md R8.10):
 | `weakened-lint-rule` | An ESLint rule turned from `error` to `warn` or `off` |
 
 Only added lines count, so existing debt never blocks a commit. Each finding
-names the file, the line and the pattern. The commit is read from the index,
-or from the working tree when the command is `git commit -a`, names paths, or
-runs after a `git add` in the same command line. CI runs the same rules over a
+names the file, the line and the pattern. The guard judges exactly what the
+commit records: the index, or, for `git commit -a`, `git commit <paths>` or a
+`git add` / `git rm` earlier in the same command line, a temporary copy of the
+index with those steps replayed. Stray untracked or unstaged files never count.
+CI runs the same rules over a
 branch with `node scripts/guard.mjs --base origin/main`, which exits 1 when it
 finds anything.
 
 **It does not detect** assertions moved into helpers or made weaker,
 thresholds held in variables, environment variables or CLI flags, new coverage
 excludes, `tsconfig` strictness, other languages, other ways to skip hooks
-(`core.hooksPath`, `HUSKY=0`), or commits made outside Claude's Bash tool, such
-as in your own terminal.
+(`core.hooksPath`, `HUSKY=0`, `bash -c "git ..."`, git aliases), files moved
+with `git mv` in the same command line, or commits made outside Claude's Bash
+tool, such as in your own terminal. When the hook cannot read the changes at
+all (outside a repository, or after a `cd` it cannot follow), it lets the
+commit through rather than block blindly.
 
 **Exceptions.** When the user wants the change, say why on the flagged line:
 
@@ -152,9 +157,12 @@ as in your own terminal.
 // @ts-ignore guard-allow: upstream types are wrong, fixed in v3
 ```
 
-The reason needs at least 10 characters. A whole-file finding (a deleted test,
-fewer assertions, a removed threshold) has no line, so it takes a trailer in
-the commit message, passed with `-m`:
+The reason needs at least 10 characters. A legitimate conditional skip, such
+as Playwright's `test.skip(browserName === "webkit", "...")`, is flagged too:
+add `guard-allow` with the reason. A whole-file finding (a deleted test,
+fewer assertions, a removed threshold) has no line, and JSON files such as
+`package.json` cannot hold a comment, so both take a trailer in the commit
+message, passed with `-m`:
 
 ```text
 Guard-Allow: src/math.test.ts: replaced by the e2e suite

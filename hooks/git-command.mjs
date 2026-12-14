@@ -143,18 +143,20 @@ function isVerify(arg) {
 
 /** Reads `git commit` arguments: flags that matter to the hooks, and the message when given inline. */
 export function commitOptions(args) {
-  const out = { noVerify: false, all: false, amend: false, paths: false, messages: [], messageFile: false };
+  const out = { noVerify: false, all: false, include: false, amend: false, paths: false, pathspecs: [], messages: [], messageFile: false };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === "--") {
-      out.paths ||= i + 1 < args.length;
+      out.pathspecs.push(...args.slice(i + 1));
+      out.paths = out.pathspecs.length > 0;
       break;
     }
     if (arg.startsWith("--")) {
       const [name, inline] = arg.split(/=(.*)/s);
       if (isNoVerify(arg)) out.noVerify = true;
       else if (isVerify(name)) out.noVerify = false;
-      else if (name === "--all" || name === "--include" || name === "--only") out.all = true;
+      else if (name === "--all") out.all = true;
+      else if (name === "--include") out.include = true;
       else if (name === "--amend") out.amend = true;
       const takesValue = COMMIT_VALUE_LONG.some((long) => name.length > 4 && long.startsWith(name));
       if (!takesValue) continue;
@@ -165,7 +167,8 @@ export function commitOptions(args) {
       for (let j = 1; j < arg.length; j += 1) {
         const flag = arg[j];
         if (flag === "n") out.noVerify = true;
-        if (flag === "a" || flag === "i" || flag === "o") out.all = true;
+        if (flag === "a") out.all = true;
+        if (flag === "i") out.include = true;
         if (COMMIT_OPTIONAL_SHORT.includes(flag)) break;
         if (!COMMIT_VALUE_SHORT.includes(flag)) continue;
         const value = j + 1 < arg.length ? arg.slice(j + 1) : (args[++i] ?? "");
@@ -175,6 +178,7 @@ export function commitOptions(args) {
       }
     } else {
       out.paths = true;
+      out.pathspecs.push(arg);
     }
   }
   return out;

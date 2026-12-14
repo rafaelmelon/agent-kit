@@ -17,6 +17,7 @@ const CODECOV_KEY = /\b(target)\b["']?\s*:\s*["']?(\d+(?:\.\d+)?)/g;
 const ESLINT_CONFIG = /(?:^|\/)(?:eslint\.config\.[cm]?[jt]s|\.eslintrc(?:\.[cm]?js|\.json|\.ya?ml)?|package\.json)$/;
 const ESLINT_RULE = /["']?((?:@[\w-]+\/)?[\w-]+(?:\/[\w-]+)?)["']?\s*:\s*\[?\s*["']?(error|warn|off|[012])(?![\w.-])/g;
 const ALLOW = /guard-allow:\s*(.*)$/i;
+const NO_COMMENTS = /\.json$/i;
 const TRAILER = /^Guard-Allow:\s*(.+?):\s+(.*)$/gim;
 export const MIN_REASON = 10;
 
@@ -158,8 +159,9 @@ function changeFindings(change, deletedStems) {
 
 /**
  * Judges a set of changes. Line findings pass with `guard-allow: <reason>` on
- * the line; file findings pass with a `Guard-Allow: <path>: <reason>` trailer
- * in the commit message.
+ * the line; file findings, and line findings in JSON files (which cannot hold
+ * a comment), pass with a `Guard-Allow: <path>: <reason>` trailer in the
+ * commit message.
  */
 export function findings(changes, { message = "" } = {}) {
   const deletedStems = new Set(changes.filter((c) => c.status === "D" && !isTestFile(c.path)).map((c) => stem(c.path)));
@@ -172,6 +174,7 @@ export function findings(changes, { message = "" } = {}) {
         if (!trailers.has(finding.file)) result.push({ ...rest, hint: HINTS[finding.pattern] });
         continue;
       }
+      if (NO_COMMENTS.test(finding.file) && trailers.has(finding.file)) continue;
       const allowance = lineAllowance(text ?? "");
       if (allowance === "ok") continue;
       const hint = allowance === "short" ? `guard-allow needs a reason of at least ${MIN_REASON} characters.` : HINTS[finding.pattern];
