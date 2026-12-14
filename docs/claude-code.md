@@ -4,11 +4,11 @@ Claude Code uses this repo in two ways:
 
 | What | How it reaches every project |
 |------|------------------------------|
-| Commands, agents, skills, hooks | Installed as the `agent-kit` plugin |
+| Workflows, agents, skills, hooks | Installed as the `agent-kit` plugin |
 | Canonical rules (`SPEC.md`) | Imported from `~/.claude/CLAUDE.md` |
 
 A plugin cannot load a `CLAUDE.md`, so the always-on rules need the second
-step. Without it, the commands and agents work but `SPEC.md` is only read when
+step. Without it, the workflows and agents work but `SPEC.md` is only read when
 an agent is told to read it.
 
 ## Requirements
@@ -78,13 +78,13 @@ read templates through the hook-approved paths instead.
 
 | Type | Name | Use |
 |------|------|-----|
-| Command | `/plan-issue <n>` | Plan from a GitHub Issue |
-| Command | `/review-pr <n>` | Independent PR review with verified findings |
-| Command | `/fix-review <n>` | Close one review round |
-| Command | `/update-spec` | Sync the project spec after a feature |
-| Command | `/handoff` | Rewrite the project's session handoff (SPEC R11) |
+| Workflow skill | `/plan-issue <n>` | Plan from a GitHub Issue |
+| Workflow skill | `/review-pr <n>` | Independent PR review with verified findings |
+| Workflow skill | `/fix-review <n>` | Close one review round |
+| Workflow skill | `/update-spec` | Sync the project spec after a feature |
+| Workflow skill | `/handoff` | Rewrite the project's session handoff (SPEC R11) |
 | Agent | `pm-agent`, `plan-agent`, `build-agent`, `validation-agent`, `review-agent`, `spec-divergence-agent`, `design-to-code-agent` | Workflow roles |
-| Skill | `github`, `vercel`, `supabase`, `browser-automation`, `test-rules` | Tooling and test guidance |
+| Tooling skill | `github`, `vercel`, `supabase`, `browser-automation`, `test-rules` | Tooling and test guidance |
 | Hook | `block-env-access` | Denies reads, edits and shell commands that touch `.env` files |
 | Hook | `load-handoff` | At session start, hands the session `.agent/handoff.md` and keeps `.agent/` out of git (SPEC R11). After a compaction, it first asks the session to bring the handoff up to date |
 | Hook | `git-hook` | Denies `git commit --no-verify`, `git commit -n` and `git push --no-verify`, and runs the commit guard on every `git commit` (SPEC R8.10) |
@@ -110,6 +110,11 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 No role uses `haiku`: each one produces a judgement the user acts on. To
 change a tier, edit the agent's frontmatter and bump the plugin version. A
 cheaper session also downgrades the `inherit` roles.
+
+Workflow skills run when you type `/<name>`, and the model may also start one
+when your request matches its description (Cursor does the same). So every
+workflow shows its result and waits for your confirmation before it posts,
+commits or pushes anything.
 
 Plugin components are namespaced: when a name clashes, use
 `/agent-kit:review-pr` or the agent `agent-kit:review-agent`.

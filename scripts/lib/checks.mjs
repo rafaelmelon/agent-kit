@@ -99,28 +99,55 @@ export function checkBudgets(repo) {
   return out;
 }
 
+/** Drops fenced code blocks (any indent, closed by a fence as long) and code spans. */
+function stripCode(markdown) {
+  const kept = [];
+  let fence = null;
+  for (const line of markdown.split("\n")) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && !line.trim().slice(marker.length).trim()) fence = null;
+      continue;
+    }
+    if (marker) { fence = marker; continue; }
+    kept.push(line);
+  }
+  return kept.join("\n").replace(/(?<!`)(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, "");
+}
+
 /** Relative link targets in a Markdown file, outside code blocks and spans. */
 export function relativeLinks(markdown) {
-  const prose = markdown
-    .replace(/^(```|~~~)[\s\S]*?^\1/gm, "")
-    .replace(/`[^`\n]*`/g, "");
   const out = [];
-  for (const match of prose.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
+  const link = /\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)/g;
+  for (const match of stripCode(markdown.replace(/\r\n/g, "\n")).matchAll(link)) {
     const target = match[1];
     if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(target)) continue;
-    out.push(decodeURIComponent(target.split("#")[0]));
+    const path = target.split("#")[0];
+    try {
+      out.push(decodeURIComponent(path));
+    } catch {
+      out.push(path);
+    }
   }
   return out.filter(Boolean);
 }
 
-/** R10.3: every relative Markdown link points at a file that exists. */
+/** R10.3: every relative Markdown link points at a file or folder in the repository. */
 export function checkLinks(repo) {
+  const known = new Set([""]);
+  for (const file of repo.files) {
+    const parts = file.split("/");
+    for (let i = 1; i <= parts.length; i++) known.add(parts.slice(0, i).join("/"));
+  }
   const out = [];
   for (const file of repo.files.filter((f) => /\.md$/i.test(f))) {
     for (const target of relativeLinks(repo.read(file))) {
-      const resolved = posix.normalize(posix.join(posix.dirname(file), target)).replace(/\/$/, "");
-      if (!repo.exists(resolved)) {
-        out.push(violation(file, "R10.3", `links to ${target}, which does not exist`, "fix the path or remove the link"));
+      const base = target.startsWith("/") ? "." : posix.dirname(file);
+      const resolved = posix.normalize(posix.join(base, target.replace(/^\/+/, ""))).replace(/^\.\/?$/, "").replace(/\/$/, "");
+      if (resolved === ".." || resolved.startsWith("../")) {
+        out.push(violation(file, "R10.3", `links to ${target}, which is outside the repository`, "link to a file inside the repository, or use a full URL"));
+      } else if (!known.has(resolved)) {
+        out.push(violation(file, "R10.3", `links to ${target}, which is not in the repository`, "fix the path, commit the target, or remove the link"));
       }
     }
   }

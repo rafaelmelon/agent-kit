@@ -86,8 +86,8 @@ workflow prompts that do not depend on slash commands.
 
 For Claude Code, install this repo as a plugin and load `SPEC.md` from
 `~/.claude/CLAUDE.md` (see `docs/claude-code.md`). Keep `CLAUDE.md` as a small
-compatibility shim for sessions opened inside this repo, and keep commands,
-skills, and agents under `.claude/`.
+compatibility shim for sessions opened inside this repo, and keep skills
+(workflows included) and agents under `.claude/`.
 
 For other AI tools, start from `AGENTS.md`, `SPEC.md`, and `docs/workflow.md`,
 then add the smallest possible adapter for that tool's native format.
@@ -100,7 +100,8 @@ hook; every other agent opens it itself.
 ## Adding New Tools
 
 - New neutral rule: add a section to `SPEC.md`.
-- New workflow: document it in `docs/workflow.md`, then add adapter commands.
+- New workflow: document it in `docs/workflow.md`, then add it as a skill in
+  `.claude/skills/<name>/SKILL.md` (no command copies; SPEC R7.3).
 - New Codex guidance: `AGENTS.md` or `docs/codex.md`.
 - New Cursor rule: `.cursor/rules/<name>.mdc`.
 - New workflow or skill (Claude Code and Cursor): `.claude/skills/<name>/SKILL.md`, with `name` and

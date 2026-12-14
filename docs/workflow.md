@@ -51,8 +51,8 @@ This will:
 - Fetch the issue content
 - Read the project spec (if it exists)
 - Generate an implementation plan using the Plan role
-- Post the plan as a comment on the issue
 - Present it for your confirmation
+- Post the confirmed plan as a comment on the issue
 
 **Do not start implementing until you confirm the plan.**
 

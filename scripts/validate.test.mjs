@@ -63,7 +63,9 @@ const CASES = [
   ["a Claude command copy", { ".claude/commands/plan-issue.md": "# /plan-issue\n" }, ".claude/commands/plan-issue.md: [R7.3] is a command copy"],
   ["a context file over budget", { "SPEC.md": "# Spec\n" + "x".repeat(12000) }, "SPEC.md: [R1.6] is 12007 bytes (budget 12000)"],
   ["a SKILL.md over budget", { ".claude/skills/s/SKILL.md": SKILL + "x".repeat(8000) }, ".claude/skills/s/SKILL.md: [R1.6]"],
-  ["a broken relative link", { "README.md": "# R\n\nSee [docs](docs/missing.md#top).\n" }, "README.md: [R10.3] links to docs/missing.md, which does not exist"],
+  ["a link outside the repository", { "README.md": "# R\n\nSee [x](../outside.md).\n" }, "README.md: [R10.3] links to ../outside.md, which is outside the repository"],
+  ["a link with a stray %, without crashing", { "README.md": "# R\n\nSee [100%](100%.md).\n" }, "README.md: [R10.3] links to 100%.md, which is not in the repository"],
+  ["a broken relative link", { "README.md": "# R\n\nSee [docs](docs/missing.md#top).\n" }, "README.md: [R10.3] links to docs/missing.md, which is not in the repository"],
 ];
 
 for (const [name, files, expected] of CASES) {
@@ -90,4 +92,35 @@ test("links in code, external links and anchors are not checked", () => {
     "[real](docs/a.md) [dir](../hooks/) [titled](b.md \"Title\")",
   ].join("\n");
   assert.deepEqual(relativeLinks(markdown), ["docs/a.md", "../hooks/", "b.md"]);
+});
+
+test("indented fences, longer fences and double-backtick spans are code, not links", () => {
+  const markdown = [
+    "1. Step",
+    "",
+    "   ```bash",
+    "   echo [indented](nope.md)",
+    "   ```",
+    "",
+    "````md",
+    "```",
+    "[nested](nope.md)",
+    "```",
+    "````",
+    "`` [span](nope.md) `y` ``",
+    "[after](kept.md)",
+  ].join("\n");
+  assert.deepEqual(relativeLinks(markdown), ["kept.md"]);
+});
+
+test("link targets keep balanced parentheses and accept root-relative paths", () => {
+  assert.deepEqual(relativeLinks("[x](a_(b).md) [y](/SPEC.md)"), ["a_(b).md", "/SPEC.md"]);
+  const { code, out } = validate(tree({ "docs/a.md": "# A\n\n[spec](/SPEC.md) [up](../README.md) [dir](../.claude/skills/)\n" }));
+  assert.equal(code, 0, out);
+});
+
+test("--root without a value prints usage instead of crashing", () => {
+  const run = spawnSync(process.execPath, [VALIDATE, "--root"], { encoding: "utf8" });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /^usage: /);
 });

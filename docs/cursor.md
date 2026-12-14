@@ -45,11 +45,19 @@ project, and from `~/.cursor/skills/` for every project. Run them as:
 /handoff
 ```
 
-To have them in every project, link each skill folder once:
+To have the workflows in every project, link their skill folders once
+(replace `<path-to-agent-kit>` with where you cloned this repo):
 
 ```bash
-mkdir -p ~/.cursor/skills && ln -s ~/Dev/agent-kit/.claude/skills/* ~/.cursor/skills/
+mkdir -p ~/.cursor/skills
+for name in plan-issue review-pr fix-review update-spec handoff; do
+  ln -s <path-to-agent-kit>/.claude/skills/$name ~/.cursor/skills/$name
+done
 ```
+
+The tooling skills (`github`, `vercel`, `supabase`, `test-rules`,
+`browser-automation`) point at files inside this repo, so use them from a
+workspace that includes it rather than linking them globally.
 
 Link into `~/.cursor/skills/`, not `~/.claude/skills/`: Claude Code already gets
 them from the plugin and would list each one twice.

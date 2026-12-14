@@ -9,6 +9,10 @@ import { formatViolation, runChecks } from "./lib/checks.mjs";
 
 const index = process.argv.indexOf("--root");
 const root = index === -1 ? process.cwd() : process.argv[index + 1];
+if (!root || root.startsWith("--")) {
+  console.error("usage: node scripts/validate.mjs [--root <dir>]");
+  process.exit(2);
+}
 
 /** Tracked and untracked-but-not-ignored files; a plain walk outside git. */
 function listFiles(dir) {
