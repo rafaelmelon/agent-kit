@@ -48,7 +48,8 @@ agent-kit/
 │   └── agents/             # Agent roles (YAML frontmatter)
 │
 ├── .claude-plugin/         # Claude Code plugin + marketplace manifest
-├── hooks/                  # Plugin hooks (secret protection, session handoff) and tests
+├── hooks/                  # Plugin hooks (secret protection, session handoff, commit guard) and tests
+├── scripts/                # guard.mjs: the commit guard for CI
 │
 └── docs/
     ├── adapters.md         # How to add or maintain adapters

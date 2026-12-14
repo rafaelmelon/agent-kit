@@ -38,3 +38,26 @@ export function handoffContext(cwd) {
   const long = lines > MAX_LINES ? `\n\nIt is ${lines} lines, over ${MAX_LINES}: rewrite it down to the current state.` : "";
   return `Handoff from earlier sessions (${HANDOFF}, SPEC R11). Resume from it, keep it current when a task closes or a decision is made, and never copy it into issues, PRs or commits.${long}\n\n${text}`;
 }
+
+export const AFTER_COMPACT = `This conversation was just compacted. Bring ${HANDOFF} up to date first, from the summary above, before any other work.`;
+
+/** What SessionStart hands over; after a compaction, updating the handoff comes first. */
+export function sessionContext(cwd, source) {
+  const context = handoffContext(cwd);
+  if (source !== "compact" || !existsSync(join(cwd, HANDOFF))) return context;
+  return `${AFTER_COMPACT}\n\n${context}`;
+}
+
+/** PreCompact stdout, which steers the compaction summary; empty without a handoff. */
+export function compactInstructions(cwd) {
+  if (!existsSync(join(cwd, HANDOFF))) return "";
+  return [
+    `This project keeps its working state in ${HANDOFF} (SPEC R11), and the session must rewrite it right after this compaction.`,
+    "So the summary must keep everything that file needs:",
+    "- every decision made in this conversation, with the options rejected and why;",
+    "- every open branch, worktree, pull request and issue, with its number or URL and its state;",
+    "- what is done, what is in progress, and the next steps in order;",
+    "- the first file, command or question to resume from.",
+    `End the summary with this line: FIRST ACTION: rewrite ${HANDOFF} from this summary.`,
+  ].join("\n");
+}
