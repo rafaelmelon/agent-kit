@@ -118,8 +118,8 @@ each one twice. Either is fine.
 ## Maintenance
 
 - New agent: add `.claude/agents/<name>.md` with `name`, `description` and
-  `model` frontmatter (see Model tiers), and list it in `.claude-plugin/plugin.json` (the manifest lists
-  agent files one by one).
+  `model` frontmatter (see Model tiers), and list it in
+  `.claude-plugin/plugin.json` (the manifest lists agent files one by one).
 - New skill: `.claude/skills/<name>/SKILL.md` with frontmatter. The manifest
   scans the folder, so no manifest change is needed.
 - Keep `SPEC.md`, `AGENTS.md`, `CLAUDE.md` and every `SKILL.md` within the
