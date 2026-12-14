@@ -158,7 +158,14 @@ agent-kit/
 │   ├── block-env-access.mjs  # Hook entry: keeps agents away from .env
 │   ├── env-guard.mjs       # Guard logic (tested in env-guard.test.mjs)
 │   ├── load-handoff.mjs    # Hook entry: starts each session from .agent/handoff.md
-│   └── handoff.mjs         # Handoff logic (tested in handoff.test.mjs)
+│   ├── compact-handoff.mjs # Hook entry: keeps the handoff across compaction
+│   ├── handoff.mjs         # Handoff logic (tested in handoff.test.mjs)
+│   ├── git-hook.mjs        # Hook entry: blocks --no-verify, runs the commit guard
+│   ├── git-command.mjs     # Shell command parser (tested in git-command.test.mjs)
+│   ├── guard.mjs           # Commit guard rules (tested in guard.test.mjs)
+│   └── guard-diff.mjs      # Builds the diff the guard judges
+├── scripts/
+│   └── guard.mjs           # Commit guard for CI: --base <ref>
 ├── .cursor/
 │   ├── commands/           # Cursor custom commands
 │   ├── rules/              # Cursor project rules

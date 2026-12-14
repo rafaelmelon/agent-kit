@@ -96,6 +96,7 @@ more specific instruction.
 | R8.7 | A reviewer that helped write a change is not independent. Run reviews in a fresh session, and verify each blocking finding by trying to refute it before reporting it. |
 | R8.8 | Tests follow the `test-rules` skill (`.claude/skills/test-rules/SKILL.md`): the right layer, a real assertion, failure cases on money, auth and state paths. |
 | R8.9 | Plans keep deferred work (committed, later issue) separate from out-of-scope work (excluded). A plan that contradicts an earlier decision surfaces it for the user; it never keeps or drops it silently. |
+| R8.10 | Never bypass git hooks (`--no-verify`, `commit -n`), and never lower the quality bar to get a check to pass: no new type or lint suppressions, skipped or focused tests, deleted tests, fewer assertions, or lowered coverage or lint thresholds. An exception the user wants carries `guard-allow: <reason>` on the line. |
 
 ## R9 — Database migrations
 

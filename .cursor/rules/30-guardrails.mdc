@@ -15,6 +15,10 @@ migrations) and R10 (communication). The short version:
   Never touch another agent's branch, worktree or uncommitted changes.
 - **Never merge.** Create the PR, return its URL, and wait.
 - **No scratch files in the repo.**
+- **Never bypass or weaken checks.** No `--no-verify` or `commit -n`, and no
+  new `@ts-ignore`, `eslint-disable`, skipped tests, deleted tests, fewer
+  assertions or lowered thresholds to get a check to pass (R8.10). An
+  exception the user wants carries `guard-allow: <reason>` on the line.
 - **Tests prove behavior at the right layer.** See
   `.claude/skills/test-rules/SKILL.md`.
 - **Migrations:** reuse before migrating, classify LOW/MEDIUM/HIGH, HIGH needs

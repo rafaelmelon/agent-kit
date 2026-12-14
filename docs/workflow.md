@@ -124,6 +124,9 @@ it can name real people, accounts and folders that a repository must not.
 
 - **Claude Code** reads it by itself: the plugin's SessionStart hook hands it to
   every new session and adds `.agent/` to `.git/info/exclude` the first time.
+  When a long conversation is compacted, a PreCompact hook tells the summary to
+  keep what the handoff needs, and the session's first action afterwards is to
+  bring the handoff up to date.
 - **Cursor and Codex** read it first, as the core rule and `AGENTS.md` say.
 - Decisions include the dead ends: `tried X, rejected because Y`, one dated line
   each (R11.6). The branch shows what changed; this line is the why, so the next

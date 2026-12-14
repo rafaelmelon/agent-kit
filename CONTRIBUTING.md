@@ -29,9 +29,18 @@ This document covers conventions for working in this tooling repo itself. For pr
 3. Define: role, responsibilities, inputs, outputs, constraints
 4. List the file under `agents` in `.claude-plugin/plugin.json`
 
-## Changing the hook
+## Changing hooks
 
-Run `node --test 'hooks/*.test.mjs'` before committing.
+Run every hook test, then the commit guard on your branch, before committing:
+
+```bash
+node --test 'hooks/*.test.mjs'
+node scripts/guard.mjs --base origin/main
+```
+
+The guard rules and their tests hold the very patterns the guard looks for
+(`@ts-ignore`, `.skip(` and so on). Each line that holds one as a literal ends
+with `guard-allow: pattern definition`, so this repo passes its own guard.
 
 ## Adding a new adapter
 
