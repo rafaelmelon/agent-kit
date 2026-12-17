@@ -10,7 +10,7 @@ support native rule or command formats.
 
 It provides:
 
-- **Slash commands**: `/plan-issue`, `/review-pr`, `/fix-review`, `/update-spec`, `/handoff`
+- **Slash commands**: `/plan-issue`, `/review-pr`, `/fix-review`, `/update-spec`, `/handoff`, `/bootstrap-project`
 - **Tooling skills**: GitHub, Vercel, Supabase, browser automation
 - **Agent roles**: PM, Plan, Build, Review, Spec Divergence
 - **Canonical rules**: shared conventions applied across projects
@@ -170,6 +170,8 @@ agent-kit/
 │   └── guard-diff.mjs      # Builds the diff the guard judges
 ├── scripts/
 │   ├── guard.mjs           # Commit guard for CI: --base <ref>
+│   ├── kit.mjs             # kit doctor <folder>, kit bootstrap <project>
+│   ├── templates/          # Files bootstrap adds to a project (check-task.mjs)
 │   └── validate.mjs        # Repo checks: npm run validate
 ├── .github/workflows/ci.yml  # Tests, validate and guard on every PR
 ├── .cursor/
@@ -182,6 +184,7 @@ agent-kit/
 │   │   ├── fix-review/     # /fix-review: close one review round
 │   │   ├── update-spec/    # /update-spec: sync the project spec
 │   │   ├── handoff/        # /handoff: rewrite .agent/handoff.md
+│   │   ├── bootstrap-project/  # /bootstrap-project: bring a project to the baseline
 │   │   ├── github/         # GitHub Issues, PRs, Actions
 │   │   ├── vercel/         # Deploy, logs, env vars
 │   │   ├── supabase/       # Database, migrations, RLS, auth

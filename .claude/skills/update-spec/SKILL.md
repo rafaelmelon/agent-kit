@@ -17,7 +17,7 @@ This command is **mandatory** after every development cycle. The spec must refle
 1. Determine the current project from the working directory or active branch name.
 
 2. Check if a spec exists:
-   - Look for `docs/`, `SPEC.md`, or `docs/architecture.md` in the project root
+   - Look for `docs/SPEC.md` (the canonical place, `SPEC.md` R2.6), then a root `SPEC.md` or `docs/architecture.md`; report a spec outside `docs/SPEC.md` without moving it
    - If none exists, offer to create an initial spec
 
 3. Inspect what changed:

@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test hooks/*.test.mjs scripts/*.test.mjs",
     "validate": "node scripts/validate.mjs",
-    "guard": "node scripts/guard.mjs"
+    "guard": "node scripts/guard.mjs",
+    "doctor": "node scripts/kit.mjs doctor"
   }
 }

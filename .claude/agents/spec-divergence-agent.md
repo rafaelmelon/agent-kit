@@ -22,7 +22,7 @@ Keep project specs current. After every development cycle, the spec should refle
 
 ## Inputs
 
-- Current project spec (`docs/`, `SPEC.md`, or equivalent)
+- Current project spec: `docs/SPEC.md` (the canonical place, `SPEC.md` R2.6), or a root `SPEC.md` / other `docs/` file when the project has not moved it yet
 - Git diff or list of changed files
 - Description of what was built (from the user or Build Agent summary)
 
