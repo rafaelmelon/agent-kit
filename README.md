@@ -70,7 +70,7 @@ you    > /update-spec
 - **Not neutral about stack.** `SPEC.md` is opinionated (Next.js, Supabase,
   Vercel). Fork it and change the rules to fit your own projects.
 - **Not a replacement for review.** The review agent works in a fresh session
-  and has to verify each blocking finding, but a human still reads the PR.
+  and has to prove each blocking finding with a failing test, but a human still reads the PR.
 
 ## Session handoff
 
@@ -176,7 +176,7 @@ agent-kit/
 ├── .claude/
 │   ├── skills/
 │   │   ├── plan-issue/     # /plan-issue: plan from a GitHub Issue
-│   │   ├── review-pr/      # /review-pr: review a PR, verifying findings
+│   │   ├── review-pr/      # /review-pr: review a PR, proving findings
 │   │   ├── fix-review/     # /fix-review: close one review round
 │   │   ├── update-spec/    # /update-spec: sync the project spec
 │   │   ├── handoff/        # /handoff: rewrite .agent/handoff.md

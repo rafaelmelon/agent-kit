@@ -50,18 +50,21 @@ A reviewer that helped write the change inherits the author's assumptions. If th
 
 Plausible-but-wrong findings cost more than missed nits. Before a finding is reported as blocking:
 
-1. **Try to refute it.** Write down what would have to be true for the finding to be wrong, read the code that decides it,, and keep the finding only if it survives.
+1. **Try to refute it.** Write down what would have to be true for the finding to be wrong, read the code that decides it, and keep the finding only if it survives.
 2. **Absence claims need two searches.** "No test for X" or "X is never handled" must survive a second search with different terms.
 3. **Presence of a guard needs proof.** When you say a check, lock, retry or validation protects a path, show where that guard's input is written on that path, not only where it is called. A dead guard reported as live is the worst error a review can make.
 4. **Asymmetry findings are always verified.** "Path A has the check and path B does not" flips with one more read more often than any other claim, whatever its severity.
 5. **Anchors must resolve.** Every `file:line` you cite exists at the PR head.
-6. **Prove it with a failing test.** Write the smallest test that fails because of the finding, at the layer the `test-rules` skill picks, and run it against the PR head in a throwaway checkout outside the repository:
+6. **Prove it with a failing test.** Write the smallest test that fails because of the finding, at the layer the `test-rules` skill picks, and run it against the PR head in a throwaway checkout outside the repository. Each Bash call starts a new shell, so a variable does not survive between calls: print the temporary path once and write it out literally in every later command.
 
    ```bash
-   proof="$(mktemp -d)"
-   git worktree add --detach "$proof" <pr-head-sha>
-   # write the test under "$proof" with a heredoc, run it with the project's runner
-   git worktree remove --force "$proof"
+   git worktree list                        # note it: it must look the same at the end
+   git fetch origin pull/<n>/head           # the PR head may not be local (forks, unfetched branches)
+   mktemp -d                                # prints <tmp>; use that literal path below
+   git worktree add --detach <tmp> <pr-head-sha>
+   # write the test under <tmp> with a heredoc, run it there with the project's runner
+   git worktree remove --force <tmp> && git worktree prune
+   git worktree list                        # must match the first listing
    ```
 
    Install dependencies there only if the test needs them, and only from the lockfile.

@@ -101,7 +101,7 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 |-------|------|-----|
 | `plan-agent` | `inherit` | Architecture judgement; a weak plan costs more downstream than the tokens saved |
 | `build-agent` | `inherit` | Writes production code; the most expensive role to get wrong |
-| `review-agent` | `inherit` | Must find non-obvious defects and refute each blocking finding (R8.7) |
+| `review-agent` | `inherit` | Must find non-obvious defects and prove each blocking finding with a failing test (R8.7) |
 | `pm-agent` | `sonnet` | Proposes criteria and questions that the user reviews |
 | `validation-agent` | `sonnet` | Fixed checklist, report only |
 | `spec-divergence-agent` | `sonnet` | Read-only code-vs-spec diff; drafts need user approval |

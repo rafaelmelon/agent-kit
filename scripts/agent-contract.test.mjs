@@ -1,6 +1,8 @@
 // Contract tests for the review and validation agents (issue #11). They read
 // the agent prompts and fail when a rule the workflow depends on is removed.
 // They do not run a model: behaviour is checked when the agents are used.
+// The patterns match the current wording on purpose: when you reword one of
+// these rules, update its pattern here in the same change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -17,6 +19,7 @@ const section = (text, heading) => {
 test("AC-KIT-021: review proves blocking findings with a failing test, labelled confirmed or plausible", () => {
   const prove = section(read(".claude/agents/review-agent.md"), "## Prove before you report");
   assert.match(prove, /smallest test that fails/);
+  assert.match(prove, /run it against the PR head/);
   assert.match(prove, /`confirmed`.*failing output/s);
   assert.match(prove, /`plausible`.*why/s);
   assert.match(prove, /Never call a finding `confirmed` without a failing run/);
@@ -26,8 +29,12 @@ test("AC-KIT-021: review proves blocking findings with a failing test, labelled 
 
 test("AC-KIT-022: review runs proof tests in a throwaway worktree and leaves no trace", () => {
   const agent = read(".claude/agents/review-agent.md");
-  assert.match(agent, /git worktree add --detach "\$proof"/);
-  assert.match(agent, /git worktree remove --force "\$proof"/);
+  const prove = section(agent, "## Prove before you report");
+  assert.match(prove, /git fetch origin pull\/<n>\/head/);
+  assert.match(prove, /a variable does not survive between calls/);
+  assert.match(prove, /git worktree add --detach <tmp> <pr-head-sha>/);
+  assert.match(prove, /git worktree remove --force <tmp> && git worktree prune/);
+  assert.match(prove, /must match the first listing/);
   assert.match(section(agent, "## Constraints"), /Leave no trace: no commits, pushes or files on the PR branch/);
   assert.match(read(".claude/skills/review-pr/SKILL.md"), /leaves no commits, pushes or files on the PR branch/);
 });
