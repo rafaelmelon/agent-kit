@@ -43,12 +43,13 @@ An example session (illustrative, with a made-up project):
 you    > create issue #42: "Add a watchlist to the movie app"
 you    > /plan-issue 42
 agent  > Minimal plan: 1 migration, 1 API route, 1 component.
-         One test per acceptance criterion (AC-MOVIE-001..003). Posted on #42.
+         One test per acceptance criterion (AC-MOVIE-001..003). Approve?
 you    > Approved.
+agent  > Plan posted on #42.
 agent  > Branch feat/movie-add-watchlist. 3 commits. tsc, lint, tests: green.
          validation-agent: pass, 1 warning (no index on watchlist.user_id).
 you    > (new session) /review-pr 57
-agent  > 1 blocking finding, verified by trying to refute it. 2 suggestions.
+agent  > 1 blocking finding, confirmed by a failing test. 2 suggestions.
 you    > /fix-review 57
 you    > merge
 you    > /update-spec

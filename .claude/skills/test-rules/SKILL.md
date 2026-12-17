@@ -31,6 +31,7 @@ Use these rules when you decide which test a change needs, write a test, or judg
 14. **A test no pipeline runs is a claim, not a guard.** Check that CI collects the new test. If the needed layer does not exist in the repo, declare the gap instead of writing a test that cannot run.
 15. **State the configuration you covered.** When behavior changes with locale, role, device size or a feature flag, say which values you tested, which you skipped, and why.
 16. **Tag tests with the criterion they prove** (`AC-<PROJECT>-<NNN>` in the test name), so coverage can be read from the tests themselves.
+17. **A review finding is proven the same way.** A reviewer's proof test follows these layer rules, fails on the PR head for the stated reason, and is never committed by the reviewer: it runs in a throwaway checkout and the author keeps it, or not, in the fix.
 
 ## Typical stack mapping
 

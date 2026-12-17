@@ -98,6 +98,10 @@ author's assumptions (`SPEC.md` R8.7):
 /review-pr 15
 ```
 
+Each blocking finding comes with a test that fails on the PR head
+(`confirmed`), or a reason no test could show it (`plausible`). The reviewer
+runs those tests in a throwaway checkout and leaves nothing on the branch.
+
 When the review asks for changes, close that round with:
 
 ```text

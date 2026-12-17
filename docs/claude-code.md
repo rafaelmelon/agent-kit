@@ -79,7 +79,7 @@ read templates through the hook-approved paths instead.
 | Type | Name | Use |
 |------|------|-----|
 | Workflow skill | `/plan-issue <n>` | Plan from a GitHub Issue |
-| Workflow skill | `/review-pr <n>` | Independent PR review with verified findings |
+| Workflow skill | `/review-pr <n>` | Independent PR review; blocking findings proven by a failing test |
 | Workflow skill | `/fix-review <n>` | Close one review round |
 | Workflow skill | `/update-spec` | Sync the project spec after a feature |
 | Workflow skill | `/handoff` | Rewrite the project's session handoff (SPEC R11) |
