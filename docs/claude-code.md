@@ -181,13 +181,16 @@ The hook denies, with the form it found and SPEC.md R8.10 in the reason:
 
 - `--no-verify` on `git commit`, `push`, `merge`, `pull`, `am` and `rebase`, and `git commit -n` / `git am -n`;
 - `git -c core.hooksPath=…` on a command that runs hooks, and `git config core.hooksPath …` (set or unset);
-- `HUSKY=0`, `HUSKY_SKIP_HOOKS=1` and `SKIP=…`, before the git call or exported earlier in the same command line;
+- `HUSKY=0`, `HUSKY_SKIP_HOOKS=1`, `LEFTHOOK=0` and `SKIP=…`, before the git call, before a `bash -c` or `eval` that runs it, or exported earlier in the same command line;
 - a git alias that expands to any of these, set with `git -c alias.…` or in the repository or user config;
 - any of these inside `bash -c` / `sh -c`, `eval`, `$(…)` or backticks, or behind `sudo`, `env` and similar wrappers.
 
 `git merge -n` and `git rebase -n` mean `--no-stat`, so they stay allowed, and
 so does `HUSKY=0 npm install`. It does not see `GIT_CONFIG_*` variables,
-`--config-env`, or a script file that runs git.
+`--config-env`, a wrapper given by path (`/usr/bin/env git …`) or not in its
+list (`timeout`, `nice`, `xargs`), ANSI-C quoting (`bash -c $'…'`), a shell
+that reads its commands from stdin (`echo '…' | bash`, `bash <<EOF`), or a
+script file that runs git.
 
 **Off switch.** A project where the guard misfires can turn it off in its
 `.claude/settings.json`:

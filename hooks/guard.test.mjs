@@ -250,6 +250,7 @@ test("AC-KIT-027: a file moved and changed in one command line is judged under i
   assert.equal(hook("git mv src/math.ts src/sum.ts && git commit -m move"), "");
   write("src/math.ts", `${TS_IGNORE}\nexport const add = (a, b) => a + b;\n`);
   assert.match(reasonOf(hook("git mv src/math.ts src/sum.ts && git add src/sum.ts && git commit -m move")), /src\/sum\.ts:1 \[type-or-lint-suppression\]/);
+  assert.match(reasonOf(hook("git mv src/math.ts src/sum.ts && git add src/ && git commit -m move")), /src\/sum\.ts:1 \[type-or-lint-suppression\]/);
   write("lib/.keep", "");
   assert.match(reasonOf(hook("git mv src/math.ts lib && git add -A && git commit -m move")), /lib\/math\.ts:1/);
   assert.equal(git("status", "--porcelain", "src").trim(), "M src/math.ts", "the real index and tree are untouched");

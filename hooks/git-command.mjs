@@ -134,6 +134,8 @@ function scan(command) {
   return { segments, substitutions };
 }
 
+const assignmentsOf = (words) => Object.fromEntries(words.filter((w) => ASSIGNMENT.test(w)).map((w) => w.split(/=(.*)/s).slice(0, 2)));
+
 /** Index of the first word after leading assignments and wrappers, with their options. */
 function commandStart(words) {
   let i = 0;
@@ -153,22 +155,24 @@ function commandStart(words) {
 /**
  * Every simple command a shell would run for a command line, nested shells
  * included: `bash -c '…'`, `eval …`, `$(…)` and backticks. Each comes with
- * `via`, how it was reached, for messages.
+ * `via`, how it was reached, for messages, and `env`, the assignments placed
+ * before the shell or eval that ran it (`HUSKY=0 bash -c '…'`).
  */
-export function expandSegments(command, depth = 0, via = null) {
+export function expandSegments(command, depth = 0, via = null, env = {}) {
   if (depth > MAX_DEPTH) return [];
   const { segments, substitutions } = scan(String(command ?? ""));
   const out = [];
-  for (const inner of substitutions) out.push(...expandSegments(inner, depth + 1, via ?? "a command substitution"));
+  for (const inner of substitutions) out.push(...expandSegments(inner, depth + 1, via ?? "a command substitution", env));
   for (const words of segments) {
-    out.push({ words, via });
+    out.push({ words, via, env });
     const i = commandStart(words);
     const head = words[i]?.split("/").pop();
+    const inner = { ...env, ...assignmentsOf(words.slice(0, i)) };
     if (SHELLS.has(head)) {
       const flag = words.findIndex((w, j) => j > i && /^-[a-z]*c[a-z]*$/.test(w));
-      if (flag !== -1 && words[flag + 1] !== undefined) out.push(...expandSegments(words[flag + 1], depth + 1, via ?? `${head} -c`));
+      if (flag !== -1 && words[flag + 1] !== undefined) out.push(...expandSegments(words[flag + 1], depth + 1, via ?? `${head} -c`, inner));
     } else if (head === "eval") {
-      out.push(...expandSegments(words.slice(i + 1).join(" "), depth + 1, via ?? "eval"));
+      out.push(...expandSegments(words.slice(i + 1).join(" "), depth + 1, via ?? "eval", inner));
     }
   }
   return out;
@@ -192,7 +196,7 @@ function skipHeredocs(command, start, delimiters) {
 export function parseGit(words) {
   const start = commandStart(words);
   if (words[start]?.split("/").pop() !== "git") return null;
-  const env = Object.fromEntries(words.slice(0, start).filter((w) => ASSIGNMENT.test(w)).map((w) => w.split(/=(.*)/s).slice(0, 2)));
+  const env = assignmentsOf(words.slice(0, start));
   const dirs = [];
   const config = [];
   let i = start + 1;
@@ -213,7 +217,7 @@ export function gitCalls(command, cwd = ".") {
   const calls = [];
   let dir = cwd;
   const exported = {};
-  for (const { words, via } of expandSegments(command)) {
+  for (const { words, via, env } of expandSegments(command)) {
     if (words[0] === "cd" && words[1]) {
       dir = joinDir(dir, words[1]);
       continue;
@@ -224,7 +228,7 @@ export function gitCalls(command, cwd = ".") {
       continue;
     }
     const call = parseGit(words);
-    if (call) calls.push({ ...call, env: { ...exported, ...call.env }, via, cwd: call.dirs.reduce(joinDir, dir) });
+    if (call) calls.push({ ...call, env: { ...exported, ...env, ...call.env }, via, cwd: call.dirs.reduce(joinDir, dir) });
   }
   return calls;
 }

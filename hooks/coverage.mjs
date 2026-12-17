@@ -9,6 +9,26 @@ const YAML = /\.ya?ml$/i;
 const YAML_KEY = /^(\s*)(?:-\s+)?(["']?)([^"':#\s][^"':#]*?)\2\s*:/;
 const read = (value) => (typeof value === "function" ? value() : value) ?? "";
 
+// Blanks out line and block comments, keeping offsets, so their quotes and braces are not read.
+function blankComments(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+      out += text.slice(i, j + 1);
+      i = j;
+    } else if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      const end = text[i + 1] === "/" ? text.indexOf("\n", i) : text.indexOf("*/", i + 2) + 2;
+      const stop = end <= 1 || end === -1 ? text.length : end;
+      out += text.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop - 1;
+    } else out += c;
+  }
+  return out;
+}
+
 /** The enclosing key path at each match offset, for JS and JSON: a stack of keys over `{` and `}`. */
 function bracePaths(text, offsets) {
   const paths = new Map();
@@ -66,7 +86,7 @@ export function thresholds(text, path) {
     offset += line.length + 1;
   });
   const enclosing = YAML.test(path) ? yamlPaths(lines) : null;
-  const braces = enclosing ? null : bracePaths(content, found.map((f) => f.at));
+  const braces = enclosing ? null : bracePaths(blankComments(content), found.map((f) => f.at));
   const map = new Map();
   for (const f of found) {
     const parent = enclosing ? enclosing[f.line - 1] : braces.get(f.at);

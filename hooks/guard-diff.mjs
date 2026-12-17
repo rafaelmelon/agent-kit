@@ -104,12 +104,14 @@ function applyAdd(run, sim, top, { cwd, args }, renames) {
   const [sub, ...rest] = args;
   if (sub !== "add" || !renames.length) return void run(...args);
   const isDst = (a) => renames.some((r) => r.dst === topPath(top, cwd, a));
-  const everything = rest.some((a) => ["-A", "--all", "-u", "--update", "."].includes(a));
-  const named = new Set(rest.filter((a) => !a.startsWith("-")).map((a) => topPath(top, cwd, a)));
+  const everything = rest.some((a) => ["-A", "--all", "-u", "--update"].includes(a));
+  const named = rest.filter((a) => !a.startsWith("-")).map((a) => topPath(top, cwd, a));
+  // A pathspec names a moved file when it is the new path or a folder above it ("" is the top).
+  const covers = (dst) => named.some((p) => p === dst || p === "" || dst.startsWith(`${p.replace(/\/$/, "")}/`));
   const kept = rest.filter((a) => a.startsWith("-") || !isDst(a));
   if (everything || kept.some((a) => !a.startsWith("-"))) run("add", ...kept);
   for (const { src, dst, mode } of renames) {
-    if (!everything && !named.has(dst)) continue;
+    if (!everything && !covers(dst)) continue;
     if (existsSync(join(top, src))) {
       const sha = sim("hash-object", "-w", "--", src).trim();
       sim("update-index", "--add", "--cacheinfo", `${mode},${sha},${dst}`);

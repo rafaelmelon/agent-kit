@@ -28,3 +28,10 @@ test("AC-KIT-026: YAML thresholds are paired by their nesting", () => {
   assert.deepEqual(findings([change("codecov.yml", codecov(""), added)]), []);
   assert.deepEqual(findings([change("codecov.yml", added, added.replace("80%", "70%"))]).map((f) => f.detail), ["target 80 -> 70"]);
 });
+
+test("AC-KIT-026: quotes and braces in comments do not shift the key paths", () => {
+  const vitest = (inner) => `export default {\n  test: { coverage: { thresholds: {\n    // don't lower these\n    /* per-path: { lines } */\n${inner}\n  } } },\n};\n`;
+  assert.deepEqual(findings([change("vitest.config.ts", vitest("    lines: 90,"), vitest("    'src/api/**': { lines: 60 },\n    lines: 90,"))]), []);
+  const lowered = findings([change("vitest.config.ts", vitest("    lines: 90,"), vitest("    lines: 80,"))]);
+  assert.deepEqual(lowered.map((f) => f.detail), ["lines 90 -> 80"]);
+});

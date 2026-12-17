@@ -1,13 +1,13 @@
 // Finds git calls that skip the repository's git hooks (SPEC.md R8.10):
 // --no-verify on commit, push, merge, pull, am and rebase; commit -n and am -n;
-// a moved or emptied core.hooksPath; hook-manager switches (HUSKY=0, SKIP=…);
+// a moved or emptied core.hooksPath; hook-manager switches (HUSKY=0, LEFTHOOK=0, SKIP=…);
 // and git aliases that expand to any of these. Nested shells and wrappers are
 // read by gitCalls, so `bash -c "git commit -n"` and `sudo git …` count too.
 import { commitOptions, gitCalls, isNoVerify, isVerify, splitSegments } from "./git-command.mjs";
 
 const PUSH_VALUE = ["-o", "--push-option", "--repo", "--receive-pack", "--exec"];
 const HOOKED = new Set(["commit", "push", "merge", "pull", "am", "rebase", "cherry-pick", "revert"]);
-const SWITCHES = { HUSKY: (v) => v === "0", HUSKY_SKIP_HOOKS: (v) => Boolean(v) && v !== "0", SKIP: (v) => Boolean(v) };
+const SWITCHES = { HUSKY: (v) => v === "0", LEFTHOOK: (v) => v === "0" || v === "false", HUSKY_SKIP_HOOKS: (v) => Boolean(v) && v !== "0", SKIP: (v) => Boolean(v) };
 const CONFIG_READS = new Set(["--get", "--get-all", "--get-regexp", "--list", "-l", "get", "list", "--show-origin", "--show-scope"]);
 const MAX_ALIAS_DEPTH = 5;
 
