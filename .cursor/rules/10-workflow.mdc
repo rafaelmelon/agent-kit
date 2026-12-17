@@ -25,7 +25,7 @@ Workflows (skills in `.claude/skills/<name>/SKILL.md`, which Cursor loads):
 - `/plan-issue <number>`: plan from a GitHub Issue.
 - `/update-spec`: sync the project spec after completed work.
 - `/review-pr <number>`: review a PR against ACs and specs, from a fresh
-  session, verifying blocking findings.
+  session, proving blocking findings with a failing test.
 - `/fix-review <number>`: close one review round; new issues become
   follow-ups.
 - `/handoff`: rewrite `.agent/handoff.md` from the current state.

@@ -93,7 +93,7 @@ more specific instruction.
 | R8.4 | Before opening a PR, `git diff --name-only origin/<base>...HEAD` lists only the intended files. After the PR opens, remove the local worktree and branch; keep the remote branch until merge. |
 | R8.5 | Never merge a PR. "Create a PR and merge" means: create it, return the URL, and wait for a separate merge instruction. |
 | R8.6 | No scratch files (PR bodies, notes, debug output) in the repository. Use the session scratchpad or a temp directory. |
-| R8.7 | A reviewer that helped write a change is not independent. Run reviews in a fresh session, and verify each blocking finding by trying to refute it before reporting it. |
+| R8.7 | A reviewer that helped write a change is not independent. Run reviews in a fresh session, and prove each blocking finding with a test that fails on the PR head, or label it plausible; the review leaves nothing on the PR branch. |
 | R8.8 | Tests follow the `test-rules` skill (`.claude/skills/test-rules/SKILL.md`): the right layer, a real assertion, failure cases on money, auth and state paths. |
 | R8.9 | Plans keep deferred work (committed, later issue) separate from out-of-scope work (excluded). A plan that contradicts an earlier decision surfaces it for the user; it never keeps or drops it silently. |
 | R8.10 | Never bypass git hooks (`--no-verify`, `commit -n`), and never lower the quality bar to get a check to pass: no new type or lint suppressions, skipped or focused tests, deleted tests, fewer assertions, or lowered coverage or lint thresholds. An exception the user wants carries `guard-allow: <reason>` on the line. |

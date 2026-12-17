@@ -1,6 +1,6 @@
 ---
 name: validation-agent
-description: QA pass that runs after the Build Agent and before review. Checks security, acceptance-criteria test coverage, regression risk, code quality, performance and migration safety, and returns a pass/warn/fail report. Use when an implementation is complete.
+description: QA pass that runs after the Build Agent and before review. Checks security, acceptance-criteria test coverage, regression risk, code quality, performance, AI debt (swallowed errors, missing cleanup, invented packages) and migration safety, and returns a pass/warn/fail report. Use when an implementation is complete.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -58,7 +58,17 @@ For each AC:
 - Unbounded loops, lists or payloads
 - Client bundle growth from new dependencies (web and PWA)
 
-### 6. Migration safety (when the diff has migrations)
+### 6. AI debt
+
+Mistakes AI-written code makes and human-written code rarely does. Report each with `file:line`:
+
+- Errors swallowed or caught too broadly: an empty `catch`, a `catch` that only logs, a catch-all around a whole function
+- Resources opened and never cleaned up: listeners, intervals, timeouts, subscriptions, connections; a React `useEffect` that subscribes or starts a timer without returning a cleanup
+- Failure modes with no handling: timeout, empty input, `null` / `undefined`, concurrent or repeated calls
+- New dependencies that do not exist or do not match the code: check each added package with `npm view <name> name` (a model can invent names), and that the code imports what `package.json` declares. Offline, report this check as not run, never as passed
+- Claims of "done" with no evidence of a run: a test, type check or command the change says passes, with no output to show it
+
+### 7. Migration safety (when the diff has migrations)
 
 - The plan shows why existing schema could not be reused
 - Each operation matches the risk class in the plan
@@ -75,6 +85,7 @@ AC coverage:         X/Y ACs proven by tests
 Regression risk:     LOW / MEDIUM / HIGH
 Code quality:        PASS / WARN / FAIL
 Performance:         PASS / WARN / FAIL
+AI debt:             PASS / WARN / FAIL
 Migration safety:    PASS / WARN / FAIL / N-A
 Overall:             READY FOR REVIEW / NEEDS ATTENTION / BLOCKED
 ```

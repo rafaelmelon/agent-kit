@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review a GitHub pull request against its issue's acceptance criteria, the project spec and SPEC.md, verifying blocking findings before reporting
+description: Review a GitHub pull request against its issue's acceptance criteria, the project spec and SPEC.md, proving blocking findings with a failing test before reporting them
 argument-hint: <pr-number> [owner/repo]
 ---
 
@@ -39,7 +39,7 @@ Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does no
    - Code quality issues: type safety, error handling at system boundaries, security
    - Any undocumented decisions or architectural changes
 
-6. **Verify** every blocking finding by trying to refute it (Review Agent, "Verify before you report"). Drop refuted findings and say how many were dropped.
+6. **Prove** every blocking finding (Review Agent, "Prove before you report"): try to refute it, then show it with a test that fails on the PR head, run in a throwaway worktree outside the repository and removed afterwards. Label each `confirmed` (with the test and its failing output) or `plausible` (with why no test could show it). Drop refuted findings, and report how many were confirmed, plausible and dropped. The review leaves no commits, pushes or files on the PR branch.
 
 7. **Fact-check the report** before showing it: every `file:line` resolves, every named function or flag exists, CI claims match `gh pr checks`, and the decision matches the findings.
 

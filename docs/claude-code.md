@@ -79,7 +79,7 @@ read templates through the hook-approved paths instead.
 | Type | Name | Use |
 |------|------|-----|
 | Workflow skill | `/plan-issue <n>` | Plan from a GitHub Issue |
-| Workflow skill | `/review-pr <n>` | Independent PR review with verified findings |
+| Workflow skill | `/review-pr <n>` | Independent PR review; blocking findings proven by a failing test |
 | Workflow skill | `/fix-review <n>` | Close one review round |
 | Workflow skill | `/update-spec` | Sync the project spec after a feature |
 | Workflow skill | `/handoff` | Rewrite the project's session handoff (SPEC R11) |
@@ -101,7 +101,7 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 |-------|------|-----|
 | `plan-agent` | `inherit` | Architecture judgement; a weak plan costs more downstream than the tokens saved |
 | `build-agent` | `inherit` | Writes production code; the most expensive role to get wrong |
-| `review-agent` | `inherit` | Must find non-obvious defects and refute each blocking finding (R8.7) |
+| `review-agent` | `inherit` | Must find non-obvious defects and prove each blocking finding with a failing test (R8.7) |
 | `pm-agent` | `sonnet` | Proposes criteria and questions that the user reviews |
 | `validation-agent` | `sonnet` | Fixed checklist, report only |
 | `spec-divergence-agent` | `sonnet` | Read-only code-vs-spec diff; drafts need user approval |

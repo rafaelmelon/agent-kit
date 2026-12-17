@@ -43,12 +43,13 @@ An example session (illustrative, with a made-up project):
 you    > create issue #42: "Add a watchlist to the movie app"
 you    > /plan-issue 42
 agent  > Minimal plan: 1 migration, 1 API route, 1 component.
-         One test per acceptance criterion (AC-MOVIE-001..003). Posted on #42.
+         One test per acceptance criterion (AC-MOVIE-001..003). Approve?
 you    > Approved.
+agent  > Plan posted on #42.
 agent  > Branch feat/movie-add-watchlist. 3 commits. tsc, lint, tests: green.
          validation-agent: pass, 1 warning (no index on watchlist.user_id).
 you    > (new session) /review-pr 57
-agent  > 1 blocking finding, verified by trying to refute it. 2 suggestions.
+agent  > 1 blocking finding, confirmed by a failing test. 2 suggestions.
 you    > /fix-review 57
 you    > merge
 you    > /update-spec
@@ -69,7 +70,7 @@ you    > /update-spec
 - **Not neutral about stack.** `SPEC.md` is opinionated (Next.js, Supabase,
   Vercel). Fork it and change the rules to fit your own projects.
 - **Not a replacement for review.** The review agent works in a fresh session
-  and has to verify each blocking finding, but a human still reads the PR.
+  and has to prove each blocking finding with a failing test, but a human still reads the PR.
 
 ## Session handoff
 
@@ -175,7 +176,7 @@ agent-kit/
 ├── .claude/
 │   ├── skills/
 │   │   ├── plan-issue/     # /plan-issue: plan from a GitHub Issue
-│   │   ├── review-pr/      # /review-pr: review a PR, verifying findings
+│   │   ├── review-pr/      # /review-pr: review a PR, proving findings
 │   │   ├── fix-review/     # /fix-review: close one review round
 │   │   ├── update-spec/    # /update-spec: sync the project spec
 │   │   ├── handoff/        # /handoff: rewrite .agent/handoff.md
