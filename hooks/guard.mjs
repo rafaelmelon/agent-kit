@@ -6,14 +6,14 @@
 // before, after }, where before and after are file contents (or functions
 // returning them, read only when a rule needs them).
 
+import { coverageFindings } from "./coverage.mjs";
+
 const JS_TS = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
 const TEST_FILE = /(?:^|\/)(?:__tests__|tests?|specs?|e2e)\/|\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/;
 const SUPPRESSION = /@ts-ignore|@ts-expect-error|@ts-nocheck|eslint-disable/; // guard-allow: pattern definition
 const FOCUS_SKIP = /\.(?:skip|only)\b\s*[(.`]|\bx(?:it|describe|test)\s*\(/; // guard-allow: pattern definition
 const ASSERTION = /\bexpect(?:\.\w+)?\s*\(|\bassert(?:\.\w+)*\s*\(/g;
 const COVERAGE_CONFIG = /(?:^|\/)(?:(?:vitest|vite|jest)\.config\.[cm]?[jt]s|jest\.config\.json|package\.json|\.nycrc(?:\.json|\.ya?ml)?|\.c8rc(?:\.json)?|\.?codecov\.ya?ml)$/;
-const COVERAGE_KEY = /\b(lines|branches|functions|statements)\b["']?\s*[:=]\s*["']?(\d+(?:\.\d+)?)/g;
-const CODECOV_KEY = /\b(target)\b["']?\s*:\s*["']?(\d+(?:\.\d+)?)/g;
 const ESLINT_CONFIG = /(?:^|\/)(?:eslint\.config\.[cm]?[jt]s|\.eslintrc(?:\.[cm]?js|\.json|\.ya?ml)?|package\.json)$/;
 const ESLINT_RULE = /["']?((?:@[\w-]+\/)?[\w-]+(?:\/[\w-]+)?)["']?\s*:\s*\[?\s*["']?(error|warn|off|[012])(?![\w.-])/g;
 const ALLOW = /guard-allow:\s*(.*)$/i;
@@ -101,24 +101,6 @@ function valuesByKey(text, regex) {
 
 function lineText(change, line) {
   return change.added.find((a) => a.line === line)?.text ?? read(change.after).split("\n")[line - 1] ?? "";
-}
-
-function coverageFindings(change) {
-  const keys = /codecov\.ya?ml$/.test(change.path) ? CODECOV_KEY : COVERAGE_KEY;
-  const before = valuesByKey(change.before, keys);
-  const after = valuesByKey(change.after, keys);
-  const found = [];
-  for (const [key, olds] of before) {
-    const news = after.get(key) ?? [];
-    olds.forEach((old, i) => {
-      const now = news[i];
-      if (now && Number(now.value) >= Number(old.value)) return;
-      found.push(now
-        ? { file: change.path, line: now.line, pattern: "lowered-coverage-threshold", text: now.text, detail: `${key} ${old.value} -> ${now.value}` }
-        : { file: change.path, line: null, pattern: "lowered-coverage-threshold", detail: `${key} ${old.value} removed` });
-    });
-  }
-  return found;
 }
 
 const SEVERITY = { error: 2, 2: 2, warn: 1, 1: 1, off: 0, 0: 0 };

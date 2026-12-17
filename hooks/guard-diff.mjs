@@ -5,9 +5,9 @@
 //             (simulateIndex), so files the commit leaves out are not judged;
 // - "range":  `<base>...HEAD`, for CI.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseAddedLines } from "./guard.mjs";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -75,8 +75,47 @@ export function simulateIndex({ cwd, fromHead = false, steps = [] }) {
   const sim = gitIn(top, copy);
   if (fromHead) sim("read-tree", tryGit(git, "rev-parse", "--verify", "-q", "HEAD^{commit}")?.trim() || EMPTY_TREE);
   else if (existsSync(isAbsolute(real) ? real : join(cwd, real))) copyFileSync(isAbsolute(real) ? real : join(cwd, real), copy);
-  for (const step of steps) gitIn(step.cwd, copy)(...step.args);
+  const renames = [];
+  for (const step of steps) {
+    if (step.move) applyMove(sim, top, step, renames);
+    else applyAdd(gitIn(step.cwd, copy), sim, top, step, renames);
+  }
   return copy;
+}
+
+// The top comes from git with symlinks resolved (/private/var on macOS), so resolve the cwd the same way.
+const topPath = (top, cwd, path) => relative(top, resolve(realpathSync(cwd), path)).split(sep).join("/");
+
+/** `git mv <src> <dst>` on the copy: the index entry moves, the content stays. A directory is not replayed. */
+function applyMove(sim, top, { cwd, move }, renames) {
+  const src = topPath(top, cwd, move.src);
+  let dst = topPath(top, cwd, move.dst);
+  if (existsSync(join(top, dst)) && statSync(join(top, dst)).isDirectory()) dst = `${dst}/${src.split("/").pop()}`;
+  const entry = sim("ls-files", "-s", "--", src).trim();
+  if (!entry || entry.includes("\n")) return;
+  const [mode, sha] = entry.split(/\s+/);
+  sim("update-index", "--add", "--cacheinfo", `${mode},${sha},${dst}`);
+  sim("update-index", "--force-remove", "--", src);
+  renames.push({ src, dst, mode });
+}
+
+/** A staging step on the copy. A moved file does not exist yet, so its new path takes the old file's content. */
+function applyAdd(run, sim, top, { cwd, args }, renames) {
+  const [sub, ...rest] = args;
+  if (sub !== "add" || !renames.length) return void run(...args);
+  const isDst = (a) => renames.some((r) => r.dst === topPath(top, cwd, a));
+  const everything = rest.some((a) => ["-A", "--all", "-u", "--update", "."].includes(a));
+  const named = new Set(rest.filter((a) => !a.startsWith("-")).map((a) => topPath(top, cwd, a)));
+  const kept = rest.filter((a) => a.startsWith("-") || !isDst(a));
+  if (everything || kept.some((a) => !a.startsWith("-"))) run("add", ...kept);
+  for (const { src, dst, mode } of renames) {
+    if (!everything && !named.has(dst)) continue;
+    if (existsSync(join(top, src))) {
+      const sha = sim("hash-object", "-w", "--", src).trim();
+      sim("update-index", "--add", "--cacheinfo", `${mode},${sha},${dst}`);
+    }
+    sim("update-index", "--force-remove", "--", src);
+  }
 }
 
 /**
