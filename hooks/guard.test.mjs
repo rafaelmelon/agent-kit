@@ -220,6 +220,15 @@ test("the hook judges only what the commit records, not stray files", (t) => {
   assert.equal(git("status", "--porcelain", "src/math.ts").trim(), "M src/math.ts");
 });
 
+test("staging and committing in one command reads the staged test, not an empty one", (t) => {
+  const { write, hook } = fixtureRepo(t);
+  write("src/math.test.ts", "import assert from 'node:assert';\nassert.equal(add(1, 1), 2);\nassert.equal(add(2, 2), 4);\nassert.equal(add(3, 3), 6);\n");
+  assert.equal(hook("git add src/math.test.ts && git commit -m more"), "");
+  assert.equal(hook("git add -A && git commit -m more"), "");
+  write("src/math.test.ts", "import assert from 'node:assert';\nassert.equal(add(1, 1), 2);\n");
+  assert.match(reasonOf(hook("git add -A && git commit -m fewer")), /src\/math\.test\.ts \[fewer-assertions\] 2 -> 1/);
+});
+
 test("a trailer excepts a lowered threshold in JSON, which cannot hold guard-allow", (t) => {
   const { git, write, hook } = fixtureRepo(t);
   write("package.json", '{\n  "jest": { "coverageThreshold": { "global": {\n    "lines": 90\n  } } }\n}\n');

@@ -52,14 +52,15 @@ function commitReason(command, cwd) {
   const only = options.pathspecs.length > 0 && !options.include;
   if (options.pathspecs.length) steps.push({ cwd: dir, args: ["add", "--", ...options.pathspecs] });
   const indexFile = steps.length ? simulateIndex({ cwd: dir, steps }) : undefined;
-  let changes;
+  const message = options.messages.join("\n\n");
+  let list;
   try {
-    changes = collectChanges({ cwd: dir, amend: options.amend, indexFile, pathspecs: only ? options.pathspecs : [] });
+    const changes = collectChanges({ cwd: dir, amend: options.amend, indexFile, pathspecs: only ? options.pathspecs : [] });
+    // File contents are read lazily from the temporary index, so judge them before it is removed.
+    list = findings(changes, { message });
   } finally {
     if (indexFile) rmSync(dirname(indexFile), { recursive: true, force: true });
   }
-  const message = options.messages.join("\n\n");
-  const list = findings(changes, { message });
   if (!list.length) return null;
   return guardReason(list, options.messages.length > 0 && !options.messageFile);
 }
