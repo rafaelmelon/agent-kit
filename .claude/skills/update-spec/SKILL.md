@@ -1,4 +1,5 @@
 ---
+name: update-spec
 description: Sync the project spec with what was actually built after a feature or fix
 argument-hint: [feature-slug]
 ---
@@ -7,7 +8,7 @@ argument-hint: [feature-slug]
 
 Sync the persistent spec for the current project after a completed feature or fix.
 
-Arguments: $ARGUMENTS
+Arguments: $ARGUMENTS (the text typed after `/update-spec`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
 This command is **mandatory** after every development cycle. The spec must reflect the current state of the project — not what was planned, but what was built.
 

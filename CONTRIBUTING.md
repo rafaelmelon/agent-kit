@@ -2,16 +2,19 @@
 
 This document covers conventions for working in this tooling repo itself. For project-specific conventions, see each project's own docs.
 
-## Adding a new command
+## Adding a new workflow
+
+Workflows (`/plan-issue`, `/review-pr`, ...) are skills, written once: Claude
+Code and Cursor both run `.claude/skills/<name>/SKILL.md` as `/<name>`. Never
+add a copy under `.cursor/commands/` or `.claude/commands/`: `npm run validate`
+fails on it.
 
 1. Update the neutral workflow in `docs/workflow.md` if behavior changes.
-2. Create or update the adapter command:
-   - Cursor: `.cursor/commands/<name>.md`
-   - Claude Code: `.claude/commands/<name>.md`
+2. Create or update `.claude/skills/<name>/SKILL.md`.
 3. Follow the format: title, usage, steps, output, next step.
 4. Reference the role it invokes: PM, Plan, Build, Validation, Review, or Spec Divergence.
-5. Claude commands start with `description` and `argument-hint` frontmatter and
-   reference `$ARGUMENTS`.
+5. Start it with `name`, `description` and, when it takes arguments,
+   `argument-hint` frontmatter, and reference `$ARGUMENTS`.
 
 ## Adding a new skill
 
@@ -29,14 +32,20 @@ This document covers conventions for working in this tooling repo itself. For pr
 3. Define: role, responsibilities, inputs, outputs, constraints
 4. List the file under `agents` in `.claude-plugin/plugin.json`
 
-## Changing hooks
+## Checks
 
-Run every hook test, then the commit guard on your branch, before committing:
+CI (`.github/workflows/ci.yml`) runs these on every pull request. Run them
+before committing; they need Node 22 and no `npm install`:
 
 ```bash
-node --test 'hooks/*.test.mjs'
-node scripts/guard.mjs --base origin/main
+npm test
+npm run validate
+npm run guard -- --base origin/main
 ```
+
+`validate` prints each violation as `file: [rule] message. Fix: hint`.
+
+## Changing hooks
 
 The guard rules and their tests hold the very patterns the guard looks for
 (`@ts-ignore`, `.skip(` and so on). Each line that holds one as a literal ends

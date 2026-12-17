@@ -26,8 +26,8 @@ same workflow for agents that support native commands, rules, or skills.
 | Tool | Primary entrypoint | Native adapter |
 |------|--------------------|----------------|
 | Codex | `AGENTS.md` | `docs/codex.md` |
-| Cursor | `AGENTS.md`, `.cursor/rules/*.mdc` | `.cursor/commands/`, `.cursor/mcp.json` |
-| Claude Code | `~/.claude/CLAUDE.md` -> `SPEC.md` | Plugin: `.claude/commands/`, `.claude/skills/`, `.claude/agents/`, `hooks/` (see `docs/claude-code.md`) |
+| Cursor | `AGENTS.md`, `.cursor/rules/*.mdc` | `.claude/skills/` (loaded by Cursor), `.cursor/mcp.json` |
+| Claude Code | `~/.claude/CLAUDE.md` -> `SPEC.md` | Plugin: `.claude/skills/`, `.claude/agents/`, `hooks/` (see `docs/claude-code.md`) |
 | Other agents | `AGENTS.md`, `SPEC.md`, `docs/workflow.md` | Add only if useful |
 
 ## Standard development cycle
@@ -51,8 +51,8 @@ This will:
 - Fetch the issue content
 - Read the project spec (if it exists)
 - Generate an implementation plan using the Plan role
-- Post the plan as a comment on the issue
 - Present it for your confirmation
+- Post the confirmed plan as a comment on the issue
 
 **Do not start implementing until you confirm the plan.**
 

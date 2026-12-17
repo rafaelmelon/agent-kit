@@ -1,5 +1,6 @@
 ---
-description: Generate an implementation plan from a GitHub Issue, post it on the issue, and wait for confirmation before any code
+name: plan-issue
+description: Generate an implementation plan from a GitHub Issue, show it for confirmation, and post it on the issue only once the user approves; never writes code
 argument-hint: <issue-number> [owner/repo]
 ---
 
@@ -7,7 +8,7 @@ argument-hint: <issue-number> [owner/repo]
 
 Generate an implementation plan from a GitHub Issue.
 
-Arguments: $ARGUMENTS
+Arguments: $ARGUMENTS (the text typed after `/plan-issue`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
 ## Usage
 
@@ -32,14 +33,16 @@ Arguments: $ARGUMENTS
    - Testing strategy
    - Acceptance criteria derived from the issue description
 
-4. Post the plan as a comment on the GitHub Issue via the `github` skill.
+4. Present the plan to the user and wait for their confirmation. Nothing is
+   posted and nothing is implemented before it.
 
-5. Present the plan to the user for confirmation before any implementation starts.
+5. Once the user confirms, post the plan (with any changes they asked for) as a
+   comment on the GitHub Issue via the `github` skill.
 
 ## Output
 
-- Comment posted on the GitHub Issue with the full plan
-- Summary shown in the conversation
+- The plan shown in the conversation
+- After confirmation: a comment on the GitHub Issue with the full plan
 
 ## Next step
 

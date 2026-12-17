@@ -20,7 +20,7 @@ Use the role that matches the work:
 Planning starts from a GitHub Issue when possible. Implementation starts only
 after the plan is confirmed by the user.
 
-Workflow commands:
+Workflows (skills in `.claude/skills/<name>/SKILL.md`, which Cursor loads):
 
 - `/plan-issue <number>`: plan from a GitHub Issue.
 - `/update-spec`: sync the project spec after completed work.
@@ -28,7 +28,8 @@ Workflow commands:
   session, verifying blocking findings.
 - `/fix-review <number>`: close one review round; new issues become
   follow-ups.
+- `/handoff`: rewrite `.agent/handoff.md` from the current state.
 
-If native slash commands are unavailable, run the same workflows from
+If a skill does not show up, run the same workflows from
 `docs/workflow.md`. Role definitions live in `.claude/agents/*.md` (plain
 Markdown, readable by Cursor).

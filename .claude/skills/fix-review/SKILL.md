@@ -1,4 +1,5 @@
 ---
+name: fix-review
 description: Close one review round on a pull request — fix the findings that round raised, route anything new to a follow-up issue, and reply to every item
 argument-hint: <pr-number> [owner/repo]
 ---
@@ -7,7 +8,7 @@ argument-hint: <pr-number> [owner/repo]
 
 Close the items a review raised on a pull request, so the next review finds the change safer than the last one did.
 
-Arguments: $ARGUMENTS
+Arguments: $ARGUMENTS (the text typed after `/fix-review`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
 ## Usage
 

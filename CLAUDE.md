@@ -9,8 +9,7 @@ Claude Code should:
 
 - Read `AGENTS.md` for repository identity and default behavior.
 - Read `SPEC.md` for canonical rules.
-- Use `.claude/commands/` for Claude-native slash commands.
-- Use `.claude/skills/` for Claude-compatible skills.
+- Use `.claude/skills/` for workflows (`/plan-issue`, ...) and skills.
 - Use `.claude/agents/` for Claude agent roles.
 
 Outside this repo, Claude Code gets the same tooling from the plugin and the

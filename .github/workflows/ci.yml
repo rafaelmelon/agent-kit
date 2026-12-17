@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests (hooks and scripts)
+        run: npm test
+      - name: Validate (SPEC R1.1, R1.6, R7.3, R7.7, R10.3)
+        run: npm run validate
+      - name: Commit guard (SPEC R8.10)
+        if: github.event_name == 'pull_request'
+        run: npm run guard -- --base "origin/${{ github.base_ref }}"
