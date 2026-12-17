@@ -47,7 +47,7 @@ agent-kit/
 │
 ├── .claude-plugin/         # Claude Code plugin + marketplace manifest
 ├── hooks/                  # Plugin hooks (secret protection, session handoff, commit guard) and tests
-├── scripts/                # guard.mjs (commit guard for CI), kit.mjs (doctor, bootstrap)
+├── scripts/                # guard.mjs (commit guard for CI), kit.mjs (doctor, bootstrap, digest)
 │
 └── docs/
     ├── adapters.md         # How to add or maintain adapters
