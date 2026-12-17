@@ -45,6 +45,9 @@ npm run guard -- --base origin/main
 
 `validate` prints each violation as `file: [rule] message. Fix: hint`.
 
+To see how ready the projects in a workspace folder are, run
+`npm run doctor -- <folder>` (see `docs/workflow.md`, Project readiness).
+
 ## Changing hooks
 
 The guard rules and their tests hold the very patterns the guard looks for

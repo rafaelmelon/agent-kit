@@ -23,7 +23,7 @@ Arguments: $ARGUMENTS (the text typed after `/plan-issue`; in a tool that does n
    - Title, description, labels, comments, linked PRs
 
 2. Read the persistent spec for the relevant project (in the project repo):
-   - `docs/` or `SPEC.md` if they exist
+   - `docs/SPEC.md` (`SPEC.md` R2.6), or a root `SPEC.md` and other `docs/` files if they exist
    - Skip if no spec exists yet
 
 3. Invoke the **Plan Agent** to generate the implementation plan:

@@ -31,7 +31,7 @@ Implement exactly what the plan specifies. No more, no less. Each step should be
 1. Work on a feature branch, in its own worktree when other work is in progress (`SPEC.md` R8.3). Never on `main`, never in a dirty checkout you do not own.
 2. Read the relevant existing files before making any changes
 3. Implement one task at a time
-4. After all tasks: run `tsc --noEmit`, lint, and tests if they exist. Report what you ran and the result.
+4. After all tasks: run `npm run check:task` and `npm run check:fast` (SPEC.md R6.4), or, in a project without check tiers, `tsc --noEmit`, lint, and tests if they exist. Report what you ran and the result.
 5. Check that the diff against the base branch lists only the files you intended to change
 6. Summarize what was built and ask the user to verify against the ACs
 

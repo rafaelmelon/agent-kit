@@ -24,6 +24,7 @@ more specific instruction.
 | R2.3 | Acceptance criteria IDs: `AC-<PROJECT>-<NNN>` (e.g. `AC-MOVIE-001`). |
 | R2.4 | Projects use 3–5 letter uppercase prefix derived from the project name. |
 | R2.5 | After every completed feature, update the project spec to reflect current state — not history, but snapshot. |
+| R2.6 | A project's spec lives in `docs/SPEC.md`. The root keeps only `AGENTS.md`, `CLAUDE.md` and `README.md`. (This toolkit's root `SPEC.md` is the rule set, not a project spec.) `kit doctor` flags the other places; moving a spec is the project's call. |
 
 ## R3 — Git workflow
 
@@ -63,7 +64,7 @@ more specific instruction.
 | R6.1 | Never read `.env` files. Read `.env.example` only. |
 | R6.2 | Never commit secrets or credentials. |
 | R6.3 | Before implementing, confirm the plan is aligned with the GitHub Issue. |
-| R6.4 | After implementation, always run: type check (`tsc --noEmit`), lint, tests (if they exist). |
+| R6.4 | Run the project's check tiers: `check:fast` (types and lint) while editing, `check:task` (tests related to the change) before closing a task, `check:full` in CI. A project without them runs type check (`tsc --noEmit`), lint and tests (if they exist); `/bootstrap-project` adds them. |
 | R6.5 | Flag spec drift: if code diverges from the project spec, report it and propose an update. |
 | R6.6 | Use the appropriate role for each workflow step: PM, Plan, Build, Validation, Review, or Spec Divergence. |
 | R6.7 | Prefer provider-neutral instructions first (`AGENTS.md`, `SPEC.md`, `docs/`). Tool-specific adapters must not become the only source of truth. |

@@ -157,6 +157,7 @@ MCP server such as Concord) can sit alongside it.
 | Review asked for changes | `/fix-review <number>` |
 | After merging a feature | `/update-spec` or the equivalent prompt |
 | A task closed, a decision was made, or the session is ending | `/handoff` (the agent also does it unasked) |
+| A project is missing the baseline (no `AGENTS.md`, spec or check tiers) | `/bootstrap-project` |
 
 ## When to use each skill
 
@@ -168,9 +169,37 @@ MCP server such as Concord) can sit alongside it.
 | Verify UI behavior end-to-end | `browser-automation` |
 | Decide which test a change needs | `test-rules` |
 
+## Project readiness
+
+The workflows assume each project has git, an `AGENTS.md`, a spec at
+`docs/SPEC.md` (`SPEC.md` R2.6), a handoff, CI and the check tiers (R6.4).
+See which projects lack what with one command over the workspace folder:
+
+```bash
+node <path-to-agent-kit>/scripts/kit.mjs doctor <workspace-folder>
+```
+
+It prints one row per project (git, `AGENTS.md`, `CLAUDE.md`, spec, handoff
+age, CI, check tiers) and a `flags` column with what to fix. It only checks
+whether files exist, reads `package.json` scripts and the git remote, and never
+opens `.env` files. Add `--json` for scripts, `--stale-days N` to change when a
+handoff counts as old (default 14).
+
+To fix one project, run `/bootstrap-project` in it. It shows a dry run, asks
+before `git init` or any write, creates only what is missing, and a second run
+changes nothing.
+
+The check tiers, placed by cost so agents check often without waiting:
+
+| Script | What it runs | When |
+|--------|--------------|------|
+| `check:fast` | type check and lint (seconds) | while editing |
+| `check:task` | tests related to the changed files (`vitest related`, `jest --findRelatedTests`) | before closing a task |
+| `check:full` | `check:fast`, all tests, build | in CI |
+
 ## Project spec conventions
 
-Each project should have a spec at `docs/SPEC.md` or `SPEC.md` (project root) with:
+Each project keeps its spec at `docs/SPEC.md` (`SPEC.md` R2.6) with:
 
 ```markdown
 # Project Name

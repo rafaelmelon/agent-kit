@@ -1,4 +1,4 @@
-// Contract tests for the review and validation agents (issue #11). They read
+// Contract tests for the agent prompts, skills and SPEC rules (issues #11, #8). They read
 // the agent prompts and fail when a rule the workflow depends on is removed.
 // They do not run a model: behaviour is checked when the agents are used.
 // The patterns match the current wording on purpose: when you reword one of
@@ -53,4 +53,19 @@ test("the rules agree in SPEC, the Cursor rule and test-rules", () => {
   assert.match(read("SPEC.md"), /\| R8\.7 \|.*prove each blocking finding with a test that fails on the PR head, or label it plausible/);
   assert.match(read(".cursor/rules/30-guardrails.mdc"), /Prove each blocking\s+finding with a test that fails on the PR head/);
   assert.match(read(".claude/skills/test-rules/SKILL.md"), /A review finding is proven the same way/);
+});
+
+test("AC-KIT-010: SPEC R2 names docs/SPEC.md as the one place for a project spec", () => {
+  const spec = read("SPEC.md");
+  assert.match(spec, /\| R2\.6 \| A project's spec lives in `docs\/SPEC\.md`\./);
+  assert.match(read(".claude/skills/update-spec/SKILL.md"), /`docs\/SPEC\.md` \(the canonical place, `SPEC\.md` R2\.6\)/);
+  assert.match(read(".claude/skills/plan-issue/SKILL.md"), /`docs\/SPEC\.md` \(`SPEC\.md` R2\.6\)/);
+});
+
+test("AC-KIT-018: SPEC R6.4 points to the check tiers, and /bootstrap-project asks before writing", () => {
+  assert.match(read("SPEC.md"), /\| R6\.4 \| Run the project's check tiers: `check:fast`.*`check:task`.*`check:full` in CI/);
+  const skill = read(".claude/skills/bootstrap-project/SKILL.md");
+  assert.match(skill, /Never run it without a yes/);
+  assert.match(skill, /Run `git init`, or write any file, without the user's confirmation/);
+  assert.match(read(".claude/agents/build-agent.md"), /`npm run check:task` and `npm run check:fast` \(SPEC\.md R6\.4\)/);
 });
