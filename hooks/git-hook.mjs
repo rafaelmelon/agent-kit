@@ -1,15 +1,26 @@
 #!/usr/bin/env node
 // PreToolUse hook on Bash (SPEC.md R8.10): denies git calls that skip git
 // hooks, and commits that lower the quality bar (hooks/guard.mjs).
+import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { bypassesHooks, commitOptions, gitCalls } from "./git-command.mjs";
+import { bypassesHooks } from "./bypass.mjs";
+import { commitOptions, gitCalls } from "./git-command.mjs";
 import { collectChanges, repoTop, simulateIndex } from "./guard-diff.mjs";
 import { findings, formatFindings } from "./guard.mjs";
 
-const NO_VERIFY =
-  "Blocked by agent-kit: --no-verify (or commit -n) skips the repository's git hooks (SPEC.md R8.10). " +
+const skipsHooks = (found) =>
+  `Blocked by agent-kit: ${found}, which skips the repository's git hooks (SPEC.md R8.10). ` +
   "Run the command without it and fix what the hooks report. If a hook itself is broken, stop and tell the user.";
+
+/** A git alias from the repository's or the user's config, or undefined. */
+function aliasOf(name, cwd) {
+  try {
+    return execFileSync("git", ["config", "--get", `alias.${name}`], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const INTERACTIVE = new Set(["-p", "--patch", "-i", "--interactive", "-e", "--edit"]);
 
@@ -18,6 +29,13 @@ function replay(call) {
   if ((call.sub === "add" || call.sub === "stage") && !call.args.some((a) => INTERACTIVE.has(a))) return ["add", ...call.args];
   if (call.sub === "rm") return ["rm", "--cached", "-q", "--ignore-unmatch", ...call.args.filter((a) => a !== "--cached")];
   return null;
+}
+
+/** `git mv <src> <dst>` as a rename on the copy, for one source; anything else is not replayed. */
+function moveOf(call) {
+  if (call.sub !== "mv") return null;
+  const paths = call.args.filter((a) => !a.startsWith("-"));
+  return paths.length === 2 ? { src: paths[0], dst: paths[1] } : null;
 }
 
 function guardReason(list, messageReadable) {
@@ -46,8 +64,8 @@ function commitReason(command, cwd) {
   const steps = calls
     .slice(0, index)
     .filter((c) => repoTop(resolve(c.cwd)) === top)
-    .map((c) => ({ cwd: resolve(c.cwd), args: replay(c) }))
-    .filter((s) => s.args);
+    .map((c) => ({ cwd: resolve(c.cwd), args: replay(c), move: moveOf(c) }))
+    .filter((s) => s.args || s.move);
   if (options.all) steps.push({ cwd: top, args: ["add", "-u"] });
   const only = options.pathspecs.length > 0 && !options.include;
   if (options.pathspecs.length) steps.push({ cwd: dir, args: ["add", "--", ...options.pathspecs] });
@@ -69,10 +87,12 @@ function commitReason(command, cwd) {
 function review(event, env = process.env) {
   const command = event?.tool_input?.command;
   if (event?.tool_name !== "Bash" || typeof command !== "string" || !/\bgit\b/.test(command)) return null;
-  if (bypassesHooks(command)) return NO_VERIFY;
+  const cwd = event.cwd || process.cwd();
+  const found = bypassesHooks(command, { aliasOf, cwd });
+  if (found) return skipsHooks(found);
   if (String(env.AGENT_KIT_GUARD ?? "").toLowerCase() === "off") return null;
   try {
-    return commitReason(command, event.cwd || process.cwd());
+    return commitReason(command, cwd);
   } catch {
     return null;
   }

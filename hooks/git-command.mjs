@@ -1,10 +1,41 @@
 // Reads a shell command line the way a shell would, well enough to find the
-// git commands in it: quotes, compound commands, leading VAR=x, git -C <dir>.
+// git commands in it: quotes, compound commands, leading VAR=x, git -C <dir>,
+// wrappers such as sudo, and nested shells (`bash -c`, eval, $(...), backticks).
 // It reads real words only, so `git commit -m "--no-verify"` is a message.
 
 const SEPARATORS = ["&&", "||", "|&", ";;", ";", "|", "&", "\n", "(", ")"];
 const PREFIXES = new Set(["env", "command", "exec", "time", "nohup", "sudo", "then", "do", "else", "elif", "if", "while", "until", "{", "!"]);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-h", "-p", "-C", "-U", "-r", "-t", "-D", "-R", "-T", "--user", "--group", "--host", "--prompt"]),
+  env: new Set(["-u", "-C", "--unset", "--chdir"]),
+};
+const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+const MAX_DEPTH = 4;
+
+/** Reads a command substitution from `start` (just after `$(`) to its closing `)`. */
+function readSubstitution(command, start) {
+  let depth = 1;
+  let quote = null;
+  for (let i = start; i < command.length; i += 1) {
+    const c = command[i];
+    if (quote) {
+      if (c === "\\" && quote === '"') i += 1;
+      else if (c === quote) quote = null;
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === "\\") i += 1;
+    else if (c === "(") depth += 1;
+    else if (c === ")" && (depth -= 1) === 0) return { inner: command.slice(start, i), end: i };
+  }
+  return { inner: command.slice(start), end: command.length };
+}
+
+/** Reads a backtick substitution from `start` (just after the opening backtick). */
+function readBackticks(command, start) {
+  let i = start;
+  while (i < command.length && command[i] !== "`") i += command[i] === "\\" ? 2 : 1;
+  return { inner: command.slice(start, i), end: Math.min(i, command.length) };
+}
 
 function readHeredocDelimiter(command, start) {
   let i = start;
@@ -20,7 +51,13 @@ function readHeredocDelimiter(command, start) {
 
 /** Splits a command line into simple commands, each a list of words. */
 export function splitSegments(command) {
+  return scan(command).segments;
+}
+
+/** Splits a command line, and collects the command substitutions a shell would run. */
+function scan(command) {
   const segments = [];
+  const substitutions = [];
   let words = [];
   let word = null;
   const heredocs = [];
@@ -44,12 +81,33 @@ export function splitSegments(command) {
       let value = "";
       for (i += 1; i < command.length && command[i] !== '"'; i += 1) {
         if (command[i] === "\\" && '"\\$`'.includes(command[i + 1] ?? "")) i += 1;
+        else if (command[i] === "$" && command[i + 1] === "(" && command[i + 2] !== "(") {
+          const sub = readSubstitution(command, i + 2);
+          substitutions.push(sub.inner);
+          i = sub.end;
+          continue;
+        } else if (command[i] === "`") {
+          const sub = readBackticks(command, i + 1);
+          substitutions.push(sub.inner);
+          i = sub.end;
+          continue;
+        }
         value += command[i] ?? "";
       }
       word = (word ?? "") + value;
     } else if (c === "\\") {
       if (command[i + 1] !== "\n") word = (word ?? "") + (command[i + 1] ?? "");
       i += 1;
+    } else if (c === "$" && command[i + 1] === "(" && command[i + 2] !== "(") {
+      const sub = readSubstitution(command, i + 2);
+      substitutions.push(sub.inner);
+      word = word ?? "";
+      i = sub.end;
+    } else if (c === "`") {
+      const sub = readBackticks(command, i + 1);
+      substitutions.push(sub.inner);
+      word = word ?? "";
+      i = sub.end;
     } else if (c === "#" && word === null) {
       while (i + 1 < command.length && command[i + 1] !== "\n") i += 1;
     } else if (c === "<" && command[i + 1] === "<" && command[i + 2] !== "<") {
@@ -73,7 +131,51 @@ export function splitSegments(command) {
     }
   }
   endSegment();
-  return segments;
+  return { segments, substitutions };
+}
+
+const assignmentsOf = (words) => Object.fromEntries(words.filter((w) => ASSIGNMENT.test(w)).map((w) => w.split(/=(.*)/s).slice(0, 2)));
+
+/** Index of the first word after leading assignments and wrappers, with their options. */
+function commandStart(words) {
+  let i = 0;
+  while (i < words.length) {
+    const w = words[i];
+    if (ASSIGNMENT.test(w)) i += 1;
+    else if (PREFIXES.has(w)) {
+      const values = WRAPPER_VALUES[w];
+      for (i += 1; i < words.length && words[i].startsWith("-") && words[i] !== "-"; i += 1) {
+        if (values?.has(words[i])) i += 1;
+      }
+    } else break;
+  }
+  return i;
+}
+
+/**
+ * Every simple command a shell would run for a command line, nested shells
+ * included: `bash -c '…'`, `eval …`, `$(…)` and backticks. Each comes with
+ * `via`, how it was reached, for messages, and `env`, the assignments placed
+ * before the shell or eval that ran it (`HUSKY=0 bash -c '…'`).
+ */
+export function expandSegments(command, depth = 0, via = null, env = {}) {
+  if (depth > MAX_DEPTH) return [];
+  const { segments, substitutions } = scan(String(command ?? ""));
+  const out = [];
+  for (const inner of substitutions) out.push(...expandSegments(inner, depth + 1, via ?? "a command substitution", env));
+  for (const words of segments) {
+    out.push({ words, via, env });
+    const i = commandStart(words);
+    const head = words[i]?.split("/").pop();
+    const inner = { ...env, ...assignmentsOf(words.slice(0, i)) };
+    if (SHELLS.has(head)) {
+      const flag = words.findIndex((w, j) => j > i && /^-[a-z]*c[a-z]*$/.test(w));
+      if (flag !== -1 && words[flag + 1] !== undefined) out.push(...expandSegments(words[flag + 1], depth + 1, via ?? `${head} -c`, inner));
+    } else if (head === "eval") {
+      out.push(...expandSegments(words.slice(i + 1).join(" "), depth + 1, via ?? "eval", inner));
+    }
+  }
+  return out;
 }
 
 function skipHeredocs(command, start, delimiters) {
@@ -92,31 +194,41 @@ function skipHeredocs(command, start, delimiters) {
 
 /** Reads one simple command as a git call: global options, subcommand, its arguments. */
 export function parseGit(words) {
-  let i = 0;
-  while (i < words.length && (ASSIGNMENT.test(words[i]) || PREFIXES.has(words[i]))) i += 1;
-  if (words[i]?.split("/").pop() !== "git") return null;
+  const start = commandStart(words);
+  if (words[start]?.split("/").pop() !== "git") return null;
+  const env = assignmentsOf(words.slice(0, start));
   const dirs = [];
-  for (i += 1; i < words.length; i += 1) {
+  const config = [];
+  let i = start + 1;
+  for (; i < words.length; i += 1) {
     const w = words[i];
     if (w === "-C") dirs.push(words[++i]);
-    else if (w === "-c" || w === "--git-dir" || w === "--work-tree" || w === "--namespace") i += 1;
+    else if (w === "-c") config.push(words[++i] ?? "");
+    else if (w.startsWith("-c") && w.includes("=")) config.push(w.slice(2));
+    else if (w === "--git-dir" || w === "--work-tree" || w === "--namespace") i += 1;
     else if (!w.startsWith("-")) break;
   }
   if (i >= words.length) return null;
-  return { dirs, sub: words[i], args: words.slice(i + 1) };
+  return { dirs, sub: words[i], args: words.slice(i + 1), env, config };
 }
 
 /** Every git call in a command line, with the directory it runs in. */
 export function gitCalls(command, cwd = ".") {
   const calls = [];
   let dir = cwd;
-  for (const words of splitSegments(String(command ?? ""))) {
+  const exported = {};
+  for (const { words, via, env } of expandSegments(command)) {
     if (words[0] === "cd" && words[1]) {
       dir = joinDir(dir, words[1]);
       continue;
     }
+    const assignments = words[0] === "export" ? words.slice(1) : words;
+    if (assignments.length && assignments.every((w) => ASSIGNMENT.test(w))) {
+      for (const w of assignments) exported[w.split("=")[0]] = w.split(/=(.*)/s)[1];
+      continue;
+    }
     const call = parseGit(words);
-    if (call) calls.push({ ...call, cwd: call.dirs.reduce(joinDir, dir) });
+    if (call) calls.push({ ...call, env: { ...exported, ...env, ...call.env }, via, cwd: call.dirs.reduce(joinDir, dir) });
   }
   return calls;
 }
@@ -130,14 +242,12 @@ function joinDir(base, dir) {
 const COMMIT_VALUE_SHORT = "mFcCt";
 const COMMIT_OPTIONAL_SHORT = "uS";
 const COMMIT_VALUE_LONG = ["--message", "--file", "--author", "--date", "--template", "--reuse-message", "--reedit-message", "--fixup", "--squash", "--trailer", "--cleanup", "--pathspec-from-file"];
-const PUSH_VALUE = ["-o", "--push-option", "--repo", "--receive-pack", "--exec"];
-
-function isNoVerify(arg) {
+export function isNoVerify(arg) {
   const name = arg.split("=")[0];
   return name.length >= "--no-veri".length && "--no-verify".startsWith(name);
 }
 
-function isVerify(arg) {
+export function isVerify(arg) {
   return arg.length >= "--veri".length && "--verify".startsWith(arg);
 }
 
@@ -182,25 +292,4 @@ export function commitOptions(args) {
     }
   }
   return out;
-}
-
-function pushBypasses(args) {
-  let bypass = false;
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "--") break;
-    if (PUSH_VALUE.includes(arg)) i += 1;
-    else if (isNoVerify(arg)) bypass = true;
-    else if (isVerify(arg)) bypass = false;
-  }
-  return bypass;
-}
-
-/** True when a git call in the command line skips the repository's git hooks. */
-export function bypassesHooks(command) {
-  return gitCalls(command).some(({ sub, args }) => {
-    if (sub === "commit") return commitOptions(args).noVerify;
-    if (sub === "push") return pushBypasses(args);
-    return false;
-  });
 }

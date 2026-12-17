@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { bypassesHooks, commitOptions, gitCalls, splitSegments } from "./git-command.mjs";
+import { bypassesHooks } from "./bypass.mjs";
+import { commitOptions, gitCalls, splitSegments } from "./git-command.mjs";
 
 const HOOK = fileURLToPath(new URL("./git-hook.mjs", import.meta.url));
 const run = (event, env = {}) =>
@@ -29,7 +30,7 @@ test("commands that skip git hooks are blocked", () => {
     "(cd sub && git commit -n -m x)",
     "git commit \\\n  --no-verify -m x",
   ]) {
-    assert.equal(bypassesHooks(command), true, command);
+    assert.ok(bypassesHooks(command), command);
   }
 });
 
@@ -53,7 +54,7 @@ test("commands that keep git hooks run are allowed", () => {
     "# git commit --no-verify\ngit status",
     "git commit -- --no-verify",
   ]) {
-    assert.equal(bypassesHooks(command), false, command);
+    assert.equal(bypassesHooks(command), null, command);
   }
 });
 

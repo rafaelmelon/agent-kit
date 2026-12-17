@@ -87,7 +87,7 @@ read templates through the hook-approved paths instead.
 | Tooling skill | `github`, `vercel`, `supabase`, `browser-automation`, `test-rules` | Tooling and test guidance |
 | Hook | `block-env-access` | Denies reads, edits and shell commands that touch `.env` files |
 | Hook | `load-handoff` | At session start, hands the session `.agent/handoff.md` and keeps `.agent/` out of git (SPEC R11). After a compaction, it first asks the session to bring the handoff up to date |
-| Hook | `git-hook` | Denies `git commit --no-verify`, `git commit -n` and `git push --no-verify`, and runs the commit guard on every `git commit` (SPEC R8.10) |
+| Hook | `git-hook` | Denies every way to skip the git hooks that it can read (see [Skipping hooks](#skipping-hooks)), and runs the commit guard on every `git commit` (SPEC R8.10) |
 | Hook | `compact-handoff` | Before a compaction, tells the summary to keep everything `.agent/handoff.md` needs. Never blocks |
 
 ## Model tiers
@@ -135,23 +135,22 @@ commit when it finds one of these (SPEC.md R8.10):
 | `skipped-or-focused-test` | A new `.skip`, `.only`, `xit`, `xdescribe` or `xtest` in a test file |
 | `deleted-test` | A test file deleted while the code it tests stays |
 | `fewer-assertions` | A changed test file with fewer `expect(` and `assert` calls than before |
-| `lowered-coverage-threshold` | A coverage threshold lowered or removed in a vitest, jest, nyc, c8 or codecov config |
+| `lowered-coverage-threshold` | A coverage threshold lowered or removed in a vitest, jest, nyc, c8 or codecov config, matched by its key path, so a new per-path threshold never counts as a lowered one |
 | `weakened-lint-rule` | An ESLint rule turned from `error` to `warn` or `off` |
 
 Only added lines count, so existing debt never blocks a commit. Each finding
 names the file, the line and the pattern. The guard judges exactly what the
 commit records: the index, or, for `git commit -a`, `git commit <paths>` or a
-`git add` / `git rm` earlier in the same command line, a temporary copy of the
-index with those steps replayed. Stray untracked or unstaged files never count.
+`git add`, `git rm` or `git mv` (of one file) earlier in the same command line,
+a temporary copy of the index with those steps replayed. Stray untracked or unstaged files never count.
 CI runs the same rules over a
 branch with `node scripts/guard.mjs --base origin/main`, which exits 1 when it
 finds anything.
 
 **It does not detect** assertions moved into helpers or made weaker,
 thresholds held in variables, environment variables or CLI flags, new coverage
-excludes, `tsconfig` strictness, other languages, other ways to skip hooks
-(`core.hooksPath`, `HUSKY=0`, `bash -c "git ..."`, git aliases), files moved
-with `git mv` in the same command line, or commits made outside Claude's Bash
+excludes, `tsconfig` strictness, other languages, a directory moved with
+`git mv` in the same command line, or commits made outside Claude's Bash
 tool, such as in your own terminal. When the hook cannot read the changes at
 all (outside a repository, or after a `cd` it cannot follow), it lets the
 commit through rather than block blindly.
@@ -175,6 +174,23 @@ Guard-Allow: src/math.test.ts: replaced by the e2e suite
 
 The hook cannot read a message given with `-F`, `-C` or the editor, and says
 so. In CI the trailer is read from the branch's commit messages.
+
+### Skipping hooks
+
+The hook denies, with the form it found and SPEC.md R8.10 in the reason:
+
+- `--no-verify` on `git commit`, `push`, `merge`, `pull`, `am` and `rebase`, and `git commit -n` / `git am -n`;
+- `git -c core.hooksPath=…` on a command that runs hooks, and `git config core.hooksPath …` (set or unset);
+- `HUSKY=0`, `HUSKY_SKIP_HOOKS=1`, `LEFTHOOK=0` and `SKIP=…`, before the git call, before a `bash -c` or `eval` that runs it, or exported earlier in the same command line;
+- a git alias that expands to any of these, set with `git -c alias.…` or in the repository or user config;
+- any of these inside `bash -c` / `sh -c`, `eval`, `$(…)` or backticks, or behind `sudo`, `env` and similar wrappers.
+
+`git merge -n` and `git rebase -n` mean `--no-stat`, so they stay allowed, and
+so does `HUSKY=0 npm install`. It does not see `GIT_CONFIG_*` variables,
+`--config-env`, a wrapper given by path (`/usr/bin/env git …`) or not in its
+list (`timeout`, `nice`, `xargs`), ANSI-C quoting (`bash -c $'…'`), a shell
+that reads its commands from stdin (`echo '…' | bash`, `bash <<EOF`), or a
+script file that runs git.
 
 **Off switch.** A project where the guard misfires can turn it off in its
 `.claude/settings.json`:

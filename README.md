@@ -162,9 +162,11 @@ agent-kit/
 │   ├── load-handoff.mjs    # Hook entry: starts each session from .agent/handoff.md
 │   ├── compact-handoff.mjs # Hook entry: keeps the handoff across compaction
 │   ├── handoff.mjs         # Handoff logic (tested in handoff.test.mjs)
-│   ├── git-hook.mjs        # Hook entry: blocks --no-verify, runs the commit guard
+│   ├── git-hook.mjs        # Hook entry: blocks skipped hooks, runs the commit guard
 │   ├── git-command.mjs     # Shell command parser (tested in git-command.test.mjs)
+│   ├── bypass.mjs          # Ways to skip git hooks (tested in bypass.test.mjs)
 │   ├── guard.mjs           # Commit guard rules (tested in guard.test.mjs)
+│   ├── coverage.mjs        # Coverage thresholds by key path (tested in coverage.test.mjs)
 │   └── guard-diff.mjs      # Builds the diff the guard judges
 ├── scripts/
 │   ├── guard.mjs           # Commit guard for CI: --base <ref>

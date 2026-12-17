@@ -244,3 +244,14 @@ test("a trailer excepts a lowered threshold in JSON, which cannot hold guard-all
   git("add", "src/math.ts");
   assert.match(reasonOf(hook('git commit -m x -m "Guard-Allow: src/math.ts: a trailer is not enough here"')), /src\/math\.ts:1/);
 });
+
+test("AC-KIT-027: a file moved and changed in one command line is judged under its new path", (t) => {
+  const { git, write, hook } = fixtureRepo(t);
+  assert.equal(hook("git mv src/math.ts src/sum.ts && git commit -m move"), "");
+  write("src/math.ts", `${TS_IGNORE}\nexport const add = (a, b) => a + b;\n`);
+  assert.match(reasonOf(hook("git mv src/math.ts src/sum.ts && git add src/sum.ts && git commit -m move")), /src\/sum\.ts:1 \[type-or-lint-suppression\]/);
+  assert.match(reasonOf(hook("git mv src/math.ts src/sum.ts && git add src/ && git commit -m move")), /src\/sum\.ts:1 \[type-or-lint-suppression\]/);
+  write("lib/.keep", "");
+  assert.match(reasonOf(hook("git mv src/math.ts lib && git add -A && git commit -m move")), /lib\/math\.ts:1/);
+  assert.equal(git("status", "--porcelain", "src").trim(), "M src/math.ts", "the real index and tree are untouched");
+});
