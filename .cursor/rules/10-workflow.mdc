@@ -29,6 +29,8 @@ Workflows (skills in `.claude/skills/<name>/SKILL.md`, which Cursor loads):
 - `/fix-review <number>`: close one review round; new issues become
   follow-ups.
 - `/handoff`: rewrite `.agent/handoff.md` from the current state.
+- `/bootstrap-project`: bring a project to the baseline (`AGENTS.md`, `CLAUDE.md`,
+  `docs/SPEC.md`, check tiers); dry run first, asks before writing.
 
 If a skill does not show up, run the same workflows from
 `docs/workflow.md`. Role definitions live in `.claude/agents/*.md` (plain

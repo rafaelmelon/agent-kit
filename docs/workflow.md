@@ -181,8 +181,9 @@ node <path-to-agent-kit>/scripts/kit.mjs doctor <workspace-folder>
 
 It prints one row per project (git, `AGENTS.md`, `CLAUDE.md`, spec, handoff
 age, CI, check tiers) and a `flags` column with what to fix. It only checks
-whether files exist, reads `package.json` scripts and the git remote, and never
-opens `.env` files. Add `--json` for scripts, `--stale-days N` to change when a
+whether files exist and reads `package.json` scripts, the git remote and
+`.claude-plugin/plugin.json` (to recognise this toolkit); it never opens secret
+files. A project it cannot read shows as `unreadable` and does not stop the table. Add `--json` for scripts, `--stale-days N` to change when a
 handoff counts as old (default 14).
 
 To fix one project, run `/bootstrap-project` in it. It shows a dry run, asks

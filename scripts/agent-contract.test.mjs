@@ -69,3 +69,8 @@ test("AC-KIT-018: SPEC R6.4 points to the check tiers, and /bootstrap-project as
   assert.match(skill, /Run `git init`, or write any file, without the user's confirmation/);
   assert.match(read(".claude/agents/build-agent.md"), /`npm run check:task` and `npm run check:fast` \(SPEC\.md R6\.4\)/);
 });
+
+test("AC-KIT-010: the Cursor rule lists /bootstrap-project, and the divergence agent reads docs/SPEC.md", () => {
+  assert.match(read(".cursor/rules/10-workflow.mdc"), /- `\/bootstrap-project`: bring a project to the baseline/);
+  assert.match(read(".claude/agents/spec-divergence-agent.md"), /`docs\/SPEC\.md` \(the canonical place, `SPEC\.md` R2\.6\)/);
+});

@@ -122,6 +122,71 @@ test("check-task with no changed files runs no tests and exits 0", (t) => {
   assert.match(run.stdout, /no changed files, nothing to test/);
 });
 
+test("AC-KIT-018: only the scripts change; the rest of package.json stays byte for byte", (t) => {
+  const original = `{
+    "name": "odd",   "files": ["dist", "lib"],
+    "scripts": { "test": "vitest run", "build": "tsc" },
+    "devDependencies": { "vitest": "2.1.0", "typescript": "5.6.0" }
+}
+`;
+  const dir = project(t, { "package.json": original, "tsconfig.json": "{}\n" });
+  bootstrap(dir, "--apply");
+  const after = readFileSync(join(dir, "package.json"), "utf8");
+  for (const line of original.split("\n")) {
+    if (line.includes('"scripts"')) continue;
+    assert.ok(after.includes(line), `kept: ${line}`);
+  }
+  assert.ok(after.includes('"files": ["dist", "lib"]'));
+  const scripts = JSON.parse(after).scripts;
+  assert.deepEqual(Object.keys(scripts), ["test", "build", "check:fast", "check:task", "check:full"]);
+  assert.equal(scripts.test, "vitest run");
+  const without = (text) => text.replace(/,\s*"check:[a-z]+": "[^"]*"/g, "");
+  assert.equal(without(after).replace(/\s+/g, ""), original.replace(/\s+/g, ""), "nothing else changed");
+});
+
+test("AC-KIT-018: a package.json without scripts gets a scripts block, and stays valid", (t) => {
+  const dir = project(t, { "package.json": '{\n  "name": "bare",\n  "devDependencies": { "vitest": "2.1.0" }\n}\n' });
+  bootstrap(dir, "--apply");
+  const after = readFileSync(join(dir, "package.json"), "utf8");
+  assert.match(after, /"devDependencies": \{ "vitest": "2\.1\.0" \},\n  "scripts": \{/);
+  assert.equal(JSON.parse(after).scripts["check:task"], "node scripts/check-task.mjs vitest");
+});
+
+const CHECK_TASK = fileURLToPath(new URL("./templates/check-task.mjs", import.meta.url));
+
+/** A repo whose default branch has the given name, plus a feature branch with one committed change. */
+function repoWithBranch(t, defaultBranch) {
+  const dir = project(t, { "a.js": "export const a = 1;\n" });
+  const git = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" });
+  git("init", "-q", "-b", defaultBranch);
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  git("checkout", "-qb", "feature");
+  writeFileSync(join(dir, "b.js"), "export const b = 1;\n");
+  git("add", "-A");
+  git("commit", "-qm", "feature");
+  return dir;
+}
+
+const listChanged = (dir) => spawnSync("node", [CHECK_TASK, "--list"], { cwd: dir, encoding: "utf8" });
+
+test("AC-KIT-018: check-task finds committed changes against main, master or origin/HEAD's branch", (t) => {
+  for (const branch of ["main", "master"]) {
+    const run = listChanged(repoWithBranch(t, branch));
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout.trim(), "b.js", `default branch ${branch}`);
+  }
+});
+
+test("AC-KIT-018: check-task says so when it finds no base branch, and still tests uncommitted changes", (t) => {
+  const dir = repoWithBranch(t, "trunk");
+  writeFileSync(join(dir, "c.js"), "export const c = 1;\n");
+  const run = listChanged(dir);
+  assert.match(run.stdout, /no base branch found .*testing only uncommitted changes/);
+  assert.match(run.stdout, /^c\.js$/m);
+  assert.doesNotMatch(run.stdout, /^b\.js$/m);
+});
+
 test("bootstrap exits 2 when the project folder does not exist", () => {
   assert.equal(bootstrap("/no/such/project").status, 2);
 });

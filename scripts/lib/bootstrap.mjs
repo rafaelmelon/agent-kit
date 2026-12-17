@@ -92,14 +92,64 @@ export function planBootstrap(dir) {
   return { files, scripts, notes, gitMissing: !existsSync(join(dir, ".git")) };
 }
 
-/** Adds scripts to package.json, keeping its indentation and the order of existing keys. */
+/** The index just past the `}` or `]` that closes the value starting at `start` (a string-aware scan). */
+function valueEnd(text, start) {
+  let depth = 0;
+  for (let i = start; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '"') {
+      for (i += 1; i < text.length && text[i] !== '"'; i += text[i] === "\\" ? 2 : 1);
+    } else if (c === "{" || c === "[") depth += 1;
+    else if ((c === "}" || c === "]") && (depth -= 1) === 0) return i + 1;
+  }
+  return -1;
+}
+
+/** Where the top-level "scripts" object starts (the index of its `{`), or -1. */
+function scriptsStart(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '"') {
+      const from = i;
+      for (i += 1; i < text.length && text[i] !== '"'; i += text[i] === "\\" ? 2 : 1);
+      const after = /^\s*:\s*\{/.exec(text.slice(i + 1));
+      if (depth === 1 && text.slice(from, i + 1) === '"scripts"' && after) return i + 1 + after[0].length - 1;
+    } else if (c === "{" || c === "[") depth += 1;
+    else if (c === "}" || c === "]") depth -= 1;
+  }
+  return -1;
+}
+
+/**
+ * Adds scripts to package.json by inserting text, so everything else in the
+ * file (spacing, one-line arrays, key order) stays byte for byte as it was.
+ */
 function addScripts(dir, scripts) {
   const path = join(dir, "package.json");
   const text = readFileSync(path, "utf8");
-  const indent = /^(\s+)"/m.exec(text)?.[1] ?? "  ";
-  const pkg = JSON.parse(text);
-  pkg.scripts = { ...pkg.scripts, ...scripts };
-  writeFileSync(path, `${JSON.stringify(pkg, null, indent)}\n`);
+  const multiline = text.trimEnd().includes("\n");
+  const unit = /^([ \t]+)"/m.exec(text)?.[1] ?? "  ";
+  const entries = Object.entries(scripts).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`);
+  const lines = (indent) => (multiline ? `\n${indent}${entries.join(`,\n${indent}`)}` : ` ${entries.join(", ")} `);
+  const open = scriptsStart(text);
+  let out;
+  if (open !== -1) {
+    const end = valueEnd(text, open) - 1; // the closing brace
+    const body = text.slice(open + 1, end);
+    const last = body.trimEnd();
+    const rest = body.slice(last.length);
+    out = last.trim()
+      ? `${text.slice(0, open + 1)}${last},${lines(unit + unit)}${rest}${text.slice(end)}`
+      : `${text.slice(0, open + 1)}${lines(unit + unit)}${multiline ? `\n${unit}` : ""}${text.slice(end)}`;
+  } else {
+    const end = text.lastIndexOf("}");
+    const head = text.slice(0, end).trimEnd();
+    const block = `"scripts": {${lines(unit + unit)}${multiline ? `\n${unit}` : " "}}`;
+    out = `${head}${head.endsWith("{") ? "" : ","}${multiline ? `\n${unit}` : " "}${block}${text.slice(head.length)}`;
+  }
+  JSON.parse(out); // never write a file that does not parse
+  writeFileSync(path, out);
 }
 
 /** Applies a plan. Runs `git init` only when gitInit is true. Returns the paths it wrote. */

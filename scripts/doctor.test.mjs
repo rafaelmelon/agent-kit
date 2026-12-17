@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -92,4 +92,35 @@ test("doctor exits 2 with usage when the folder is missing or unreadable", () =>
   const run = doctor("/no/such/folder");
   assert.equal(run.status, 2);
   assert.match(run.stderr, /Not a readable folder/);
+});
+
+test("AC-KIT-008: one unreadable project does not stop the table, and is shown as unreadable", (t) => {
+  const root = workspace(t);
+  const hidden = join(root, "locked", ".github", "workflows");
+  mkdirSync(hidden, { recursive: true });
+  writeFileSync(join(root, "locked", "AGENTS.md"), "# Locked\n");
+  chmodSync(hidden, 0o000);
+  try {
+    const run = doctor(root, "--json");
+    assert.equal(run.status, 0, run.stderr);
+    const rows = Object.fromEntries(JSON.parse(run.stdout).map((r) => [r.name, r]));
+    assert.ok(rows.locked.flags.includes("unreadable: CI"));
+    assert.equal(rows.locked.agents, true, "what could be read is still shown");
+    assert.deepEqual(rows.ready.flags, [], "the other projects are unaffected");
+    assert.match(doctor(root).stdout, /locked .*unreadable: CI/);
+  } finally {
+    chmodSync(hidden, 0o700); // the workspace cleanup runs after this test
+  }
+});
+
+test("AC-KIT-008: a folder that is a symlink to a project is listed", (t) => {
+  const root = workspace(t);
+  const target = mkdtempSync(join(tmpdir(), "doctor-target-"));
+  t.after(() => rmSync(target, { recursive: true, force: true }));
+  writeFileSync(join(target, "AGENTS.md"), "# Linked\n");
+  symlinkSync(target, join(root, "linked"));
+  symlinkSync(join(target, "AGENTS.md"), join(root, "a-file-link"));
+  const rows = Object.fromEntries(JSON.parse(doctor(root, "--json").stdout).map((r) => [r.name, r]));
+  assert.equal(rows.linked.agents, true);
+  assert.equal(rows["a-file-link"], undefined, "a link to a file is not a project");
 });
