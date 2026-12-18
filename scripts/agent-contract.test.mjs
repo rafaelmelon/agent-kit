@@ -76,6 +76,9 @@ test("AC-KIT-011: workflow.md shows the digest command and how to schedule it fo
   assert.match(digest, /scripts\/kit\.mjs digest <workspace-folder> --out ~\/digest\.md/);
   assert.match(digest, /# cron \(crontab -e\): Mondays at 09:00/);
   assert.match(digest, /launchd/);
+  assert.match(digest, /<key>Weekday<\/key><integer>1<\/integer><key>Hour<\/key><integer>9<\/integer><key>Minute<\/key><integer>0<\/integer>/);
+  assert.match(digest, /<string>\/opt\/homebrew\/bin\/node<\/string>/);
+  assert.match(digest, /only the newest\nrun on the default branch/);
   assert.match(digest, /each run is a model run and counts against your plan's usage/);
 });
 

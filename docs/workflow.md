@@ -229,12 +229,21 @@ To get it every Monday, schedule that command. Both options below are free:
   <key>Label</key><string>dev.agent-kit.digest</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string></dict>
   <key>ProgramArguments</key><array>
-    <string>node</string><string>PATH-TO-AGENT-KIT/scripts/kit.mjs</string>
+    <string>/opt/homebrew/bin/node</string><string>PATH-TO-AGENT-KIT/scripts/kit.mjs</string>
     <string>digest</string><string>WORKSPACE-FOLDER</string><string>--out</string><string>/Users/YOU/digest.md</string>
   </array>
-  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer></dict>
+  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
 </dict></plist>
 ```
+
+In the plist, `Minute` must be there: launchd treats a missing key as "every
+value", so without it the job would run 60 times between 09:00 and 09:59. Use
+the absolute path of your own `node` (`which node`), because launchd does not
+search `PATH` for the program itself.
+
+The digest shows up to 50 open pull requests per repository, and only the newest
+run on the default branch, so a failing workflow hidden by a later passing run
+is not reported.
 
 A Claude Code scheduled task can run the same command and show the result, but
 each run is a model run and counts against your plan's usage; the command above

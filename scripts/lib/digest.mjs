@@ -44,13 +44,16 @@ export function collect(folder, { staleDays = 14, now = Date.now(), read = readR
   return report;
 }
 
+/** Text safe inside Markdown link text: a title cannot close the link or start another one. */
+const text = (value) => String(value ?? "").replace(/\s+/g, " ").replace(/[\\[\]]/g, "\\$&");
+
 const section = (title, lines) => [`## ${title}`, "", ...(lines.length ? lines : ["None."]), ""];
 
 /** The digest as Markdown. */
 export function formatDigest(report, date = new Date().toISOString().slice(0, 10)) {
-  const prs = report.prs.map((p) => `- [${p.repo}#${p.number} ${p.title}](${p.url}): ${p.days} days old${p.isDraft ? ", draft" : ""}`);
-  const failing = report.failing.map((f) => `- [${f.repo}](${f.url}): the last run on \`${f.branch}\` ${f.conclusion === "failure" ? "failed" : f.conclusion} (${f.displayTitle})`);
-  const stale = report.stale.map((s) => `- ${s.url ? `[${s.name}](${s.url})` : s.name}: handoff ${s.days} days old`);
+  const prs = report.prs.map((p) => `- [${p.repo}#${p.number} ${text(p.title)}](${p.url}): ${p.days} days old${p.isDraft ? ", draft" : ""}`);
+  const failing = report.failing.map((f) => `- [${f.repo}](${f.url}): the last run on \`${f.branch}\` ${f.conclusion === "failure" ? "failed" : f.conclusion} (${text(f.displayTitle)})`);
+  const stale = report.stale.map((s) => `- ${s.url ? `[${text(s.name)}](${s.url})` : text(s.name)}: handoff ${s.days} days old`);
   const lines = [
     `# Portfolio digest, ${date}`,
     "",

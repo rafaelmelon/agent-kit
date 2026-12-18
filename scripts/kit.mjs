@@ -68,7 +68,12 @@ if (options.command === "doctor") {
 } else if (options.command === "digest") {
   const markdown = formatDigest(collect(directory(options.target), { staleDays: options.staleDays }));
   if (options.out) {
-    writeFileSync(resolve(options.out), `${markdown}\n`);
+    try {
+      writeFileSync(resolve(options.out), `${markdown}\n`);
+    } catch (error) {
+      console.error(`Cannot write ${options.out}: ${error.code ?? error.message}`);
+      process.exit(2);
+    }
     console.log(`digest written to ${resolve(options.out)}`);
   } else console.log(markdown);
 } else {

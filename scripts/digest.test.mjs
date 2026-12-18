@@ -5,6 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, wr
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatDigest } from "./lib/digest.mjs";
 
 const KIT = fileURLToPath(new URL("./kit.mjs", import.meta.url));
 const DAYS = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
@@ -108,4 +109,29 @@ test("AC-KIT-011: a quiet workspace says None, and a bad folder exits 2", (t) =>
   assert.match(run.stdout, /## Open pull requests\n\nNone\./);
   assert.equal(digest(env, "/no/such/folder").status, 2);
   assert.equal(digest(env).status, 2);
+});
+
+test("AC-KIT-011: a title cannot inject a link into the digest", () => {
+  const evil = "x](https://evil.example) [y";
+  const report = {
+    prs: [{ repo: "a/b", number: 1, title: evil, url: "https://github.com/a/b/pull/1", days: 2, isDraft: false }],
+    failing: [{ repo: "a/b", branch: "main", conclusion: "failure", url: "https://github.com/a/b/actions/runs/1", displayTitle: `${evil}\nnext line` }],
+    stale: [{ name: evil, days: 20, url: null }],
+    unreadable: [],
+    repos: 1,
+    staleDays: 14,
+  };
+  const out = formatDigest(report, "2026-12-18");
+  assert.ok(out.includes("[a/b#1 x\\](https://evil.example) \\[y](https://github.com/a/b/pull/1)"), out);
+  assert.ok(out.includes("(x\\](https://evil.example) \\[y next line)"), "the failing-CI title and its newline are neutralised too");
+  assert.ok(out.includes("- x\\](https://evil.example) \\[y: handoff 20 days old"));
+  assert.equal(out.match(/\]\(https:\/\/evil\.example\)/g).length, 3, "the text is only escaped, never turned into a link target");
+});
+
+test("AC-KIT-011: --out into a missing folder is one line and exit 2, not a stack trace", (t) => {
+  const { root, workspace, env } = setup(t);
+  const run = digest(env, workspace, "--out", join(root, "no-such-dir", "digest.md"));
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /^Cannot write .*digest\.md: ENOENT\n$/);
+  assert.doesNotMatch(run.stderr, /\bat .*\(.*:\d+:\d+\)/);
 });
