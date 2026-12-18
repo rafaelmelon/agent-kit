@@ -86,3 +86,71 @@ test("AC-KIT-010: the Cursor rule lists /bootstrap-project, and the divergence a
   assert.match(read(".cursor/rules/10-workflow.mdc"), /- `\/bootstrap-project`: bring a project to the baseline/);
   assert.match(read(".claude/agents/spec-divergence-agent.md"), /`docs\/SPEC\.md` \(the canonical place, `SPEC\.md` R2\.6\)/);
 });
+
+// Lifecycle skills and /deploy (issue #9). The behaviour with a real model is checked by using them.
+const NEW_SKILLS = ["debugging", "doubt-driven", "source-driven", "interview-me", "deploy"];
+
+test("AC-KIT-012: each new skill has its folder name, a 'Use when' trigger and stays in the size budget", () => {
+  for (const name of NEW_SKILLS) {
+    const text = read(`.claude/skills/${name}/SKILL.md`);
+    const front = /^---\nname: (.+)\ndescription: (.+)\n---\n/.exec(text);
+    assert.ok(front, `${name}: frontmatter`);
+    assert.equal(front[1], name);
+    assert.match(front[2], /\bUse when\b/, `${name}: description needs a "Use when" trigger`);
+    assert.ok(Buffer.byteLength(text) <= 8000, `${name}: over the 8,000-byte budget`);
+  }
+  assert.match(read(".claude/skills/debugging/SKILL.md"), /watch it fail for the reason you stated/);
+  assert.match(read(".claude/skills/doubt-driven/SKILL.md"), /ask the user first/);
+  assert.match(read(".claude/skills/source-driven/SKILL.md"), /A redirect to another domain, a mirror, or a page you could not load is \*unverified\*/);
+  assert.match(read(".claude/skills/interview-me/SKILL.md"), /One question at a time/);
+  assert.match(read(".claude/skills/interview-me/SKILL.md"), /Create nothing before that/);
+});
+
+test("AC-KIT-013: /deploy never deploys to production without a confirmation that names the commit, and reports the URL", () => {
+  const deploy = read(".claude/skills/deploy/SKILL.md");
+  assert.match(deploy, /Production, only on an explicit confirmation/);
+  assert.match(deploy, /names the project, the commit SHA and the target/);
+  assert.match(deploy, /"Go ahead" said earlier, or approval of the plan, is not a yes/);
+  assert.match(deploy, /Never run `vercel --prod` or `vercel promote` without it/);
+  assert.match(deploy, /Report the deployment URL/);
+  assert.match(deploy, /Deploy to production, promote a deployment or roll back without a confirmation that names the commit/);
+});
+
+test("AC-KIT-019: /deploy says 'shipped' only when the live site serves the deployed commit", () => {
+  const deploy = read(".claude/skills/deploy/SKILL.md");
+  assert.match(deploy, /vercel inspect <production-domain> --json/);
+  assert.match(deploy, /A different SHA:\*\* report the mismatch with both SHAs/);
+  assert.match(deploy, /Do not say "shipped"/);
+  assert.match(deploy, /No SHA in the metadata/);
+  assert.match(deploy, /Say "shipped" only when step 4 confirmed the SHA/);
+  assert.match(deploy, /Say "shipped" without confirming that the live site serves the commit/);
+});
+
+test("AC-KIT-020: prod-logs-check is registered on haiku and reports its window, lines read and missing logs", () => {
+  const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
+  assert.ok(plugin.agents.includes("./.claude/agents/prod-logs-check.md"));
+  const agent = read(".claude/agents/prod-logs-check.md");
+  assert.match(agent, /^model: haiku$/m);
+  assert.match(agent, /\*\*Window:\*\* from `<start>` to `<now>`/);
+  assert.match(agent, /\*\*Lines read:\*\* `<n>` runtime error records and `<m>` failing requests/);
+  assert.match(agent, /\*\*Unique failures:\*\*/);
+  assert.match(agent, /\*\*Repeats:\*\*/);
+  assert.match(agent, /the verdict is `logs unavailable`/);
+  assert.match(agent, /Never write `clean`, and never infer anything about the deployment, when you did not read logs/);
+  assert.match(agent, /Read-only: only `vercel logs`, `vercel inspect` and `vercel list`/);
+  assert.match(read("docs/claude-code.md"), /\| `prod-logs-check` \| `haiku` \|/);
+  assert.match(read("docs/claude-code.md"), /Only `prod-logs-check` uses `haiku`, on purpose/);
+});
+
+test("AC-KIT-014: workflow.md has the extended cycle and places every new skill and /deploy", () => {
+  const doc = read("docs/workflow.md");
+  assert.match(doc, /idea → issue → plan → build → validate → review → deploy →\nspec sync/);
+  for (const name of ["debugging", "doubt-driven", "source-driven"]) assert.match(doc, new RegExp(`\\| \`${name}\` \\|`));
+  assert.match(doc, /\| You have an idea but no issue yet \| `\/interview-me` \|/);
+  assert.match(doc, /\| A merged commit should go live \| `\/deploy` \|/);
+  assert.match(doc, /### 6\. Deploy/);
+  assert.doesNotMatch(read(".claude/skills/vercel/SKILL.md"), /vercel logs --follow\n/, "the removed --follow flag is not recommended");
+  const cursor = read(".cursor/rules/10-workflow.mdc");
+  assert.match(cursor, /- `\/interview-me`: turn an idea into a GitHub Issue/);
+  assert.match(cursor, /- `\/deploy`: preview, production only after a confirmation naming the commit/);
+});

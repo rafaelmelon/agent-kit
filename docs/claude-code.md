@@ -106,9 +106,10 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 | `validation-agent` | `sonnet` | Fixed checklist, report only |
 | `spec-divergence-agent` | `sonnet` | Read-only code-vs-spec diff; drafts need user approval |
 | `design-to-code-agent` | `sonnet` | Constrained mapping to existing primitives; first to move to `inherit` if its output disappoints |
+| `prod-logs-check` | `haiku` | Reads production log lines and counts them; it never changes anything and runs only after a deploy |
 
-No role uses `haiku`: each one produces a judgement the user acts on. To
-change a tier, edit the agent's frontmatter and bump the plugin version. A
+Only `prod-logs-check` uses `haiku`, on purpose: it reads and counts log lines,
+and every other role produces a judgement the user acts on. To change a tier, edit the agent's frontmatter and bump the plugin version. A
 cheaper session also downgrades the `inherit` roles.
 
 Workflow skills run when you type `/<name>`, and the model may also start one

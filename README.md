@@ -10,7 +10,7 @@ support native rule or command formats.
 
 It provides:
 
-- **Slash commands**: `/plan-issue`, `/review-pr`, `/fix-review`, `/update-spec`, `/handoff`, `/bootstrap-project`
+- **Slash commands**: `/plan-issue`, `/review-pr`, `/fix-review`, `/update-spec`, `/handoff`, `/bootstrap-project`, `/interview-me`, `/deploy`
 - **Tooling skills**: GitHub, Vercel, Supabase, browser automation
 - **Agent roles**: PM, Plan, Build, Review, Spec Divergence
 - **Canonical rules**: shared conventions applied across projects
@@ -185,6 +185,11 @@ agent-kit/
 │   │   ├── update-spec/    # /update-spec: sync the project spec
 │   │   ├── handoff/        # /handoff: rewrite .agent/handoff.md
 │   │   ├── bootstrap-project/  # /bootstrap-project: bring a project to the baseline
+│   │   ├── interview-me/   # /interview-me: an idea into a GitHub Issue
+│   │   ├── deploy/         # /deploy: preview, confirmed production, live-commit check
+│   │   ├── debugging/      # Reproduce, isolate, root cause, regression test
+│   │   ├── doubt-driven/   # A fresh reviewer tries to disprove a high-stakes decision
+│   │   ├── source-driven/  # Check framework APIs against the current official docs
 │   │   ├── github/         # GitHub Issues, PRs, Actions
 │   │   ├── vercel/         # Deploy, logs, env vars
 │   │   ├── supabase/       # Database, migrations, RLS, auth
@@ -197,6 +202,7 @@ agent-kit/
 │       ├── validation-agent.md
 │       ├── review-agent.md
 │       ├── spec-divergence-agent.md
+│       ├── prod-logs-check.md
 │       └── design-to-code-agent.md
 └── docs/
     ├── adapters.md
