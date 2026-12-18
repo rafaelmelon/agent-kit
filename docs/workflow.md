@@ -33,7 +33,7 @@ same workflow for agents that support native commands, rules, or skills.
 ## Standard development cycle
 
 The full cycle is: idea → issue → plan → build → validate → review → deploy →
-spec sync. Steps 1 and 6 to 8 below cover the new ends of it.
+spec sync. Steps 1 and 6 below cover the new ends of it.
 
 ### 1. Create a GitHub Issue
 

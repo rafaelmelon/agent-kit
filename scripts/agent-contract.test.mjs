@@ -149,6 +149,8 @@ test("AC-KIT-014: workflow.md has the extended cycle and places every new skill 
   assert.match(doc, /\| You have an idea but no issue yet \| `\/interview-me` \|/);
   assert.match(doc, /\| A merged commit should go live \| `\/deploy` \|/);
   assert.match(doc, /### 6\. Deploy/);
+  assert.match(doc, /Steps 1 and 6 below cover the new ends of it\./);
+  assert.doesNotMatch(doc, /### 8\./, "the cycle has seven steps; the intro must not point past them");
   assert.doesNotMatch(read(".claude/skills/vercel/SKILL.md"), /vercel logs --follow\n/, "the removed --follow flag is not recommended");
   const cursor = read(".cursor/rules/10-workflow.mdc");
   assert.match(cursor, /- `\/interview-me`: turn an idea into a GitHub Issue/);

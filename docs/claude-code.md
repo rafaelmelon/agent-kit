@@ -109,8 +109,9 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 | `prod-logs-check` | `haiku` | Reads production log lines and counts them; it never changes anything and runs only after a deploy |
 
 Only `prod-logs-check` uses `haiku`, on purpose: it reads and counts log lines,
-and every other role produces a judgement the user acts on. To change a tier, edit the agent's frontmatter and bump the plugin version. A
-cheaper session also downgrades the `inherit` roles.
+and every other role produces a judgement the user acts on. To change a tier,
+edit the agent's frontmatter and bump the plugin version. A cheaper session
+also downgrades the `inherit` roles.
 
 Workflow skills run when you type `/<name>`, and the model may also start one
 when your request matches its description (Cursor does the same). So every
