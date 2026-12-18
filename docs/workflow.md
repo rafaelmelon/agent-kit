@@ -198,6 +198,57 @@ The check tiers, placed by cost so agents check often without waiting:
 | `check:task` | tests related to the changed files (`vitest related`, `jest --findRelatedTests`) | before closing a task |
 | `check:full` | `check:fast`, all tests, build | in CI |
 
+### Weekly portfolio digest
+
+One command writes a Markdown page about every GitHub project in the workspace
+folder: open pull requests, failing CI on the default branch and stale
+handoffs, each with its full URL.
+
+```bash
+node <path-to-agent-kit>/scripts/kit.mjs digest <workspace-folder> --out ~/digest.md
+```
+
+It finds the projects the same way `kit doctor` does, reads GitHub only through
+the `gh` CLI (read-only commands, so `gh auth login` must have been run once),
+and makes no model call. A repository `gh` cannot read is listed under "Not
+readable" and the digest goes on. `--stale-days N` changes when a handoff counts
+as stale (default 14).
+
+To get it every Monday, schedule that command. Both options below are free:
+
+```text
+# cron (crontab -e): Mondays at 09:00. cron has a minimal PATH, so name the
+# folder of node and gh (here Homebrew's); on macOS cron may need Full Disk Access.
+0 9 * * 1 PATH=/opt/homebrew/bin:/usr/bin:/bin node <path-to-agent-kit>/scripts/kit.mjs digest <workspace-folder> --out ~/digest.md
+```
+
+```xml
+<!-- launchd, ~/Library/LaunchAgents/dev.agent-kit.digest.plist, then:
+     launchctl load ~/Library/LaunchAgents/dev.agent-kit.digest.plist -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>dev.agent-kit.digest</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string></dict>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/node</string><string>PATH-TO-AGENT-KIT/scripts/kit.mjs</string>
+    <string>digest</string><string>WORKSPACE-FOLDER</string><string>--out</string><string>/Users/YOU/digest.md</string>
+  </array>
+  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+</dict></plist>
+```
+
+In the plist, `Minute` must be there: launchd treats a missing key as "every
+value", so without it the job would run 60 times between 09:00 and 09:59. Use
+the absolute path of your own `node` (`which node`), because launchd does not
+search `PATH` for the program itself.
+
+The digest shows up to 50 open pull requests per repository, and only the newest
+run on the default branch, so a failing workflow hidden by a later passing run
+is not reported.
+
+A Claude Code scheduled task can run the same command and show the result, but
+each run is a model run and counts against your plan's usage; the command above
+does not.
+
 ## Project spec conventions
 
 Each project keeps its spec at `docs/SPEC.md` (`SPEC.md` R2.6) with:

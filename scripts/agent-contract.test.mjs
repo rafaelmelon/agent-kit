@@ -70,6 +70,18 @@ test("AC-KIT-018: SPEC R6.4 points to the check tiers, and /bootstrap-project as
   assert.match(read(".claude/agents/build-agent.md"), /`npm run check:task` and `npm run check:fast` \(SPEC\.md R6\.4\)/);
 });
 
+test("AC-KIT-011: workflow.md shows the digest command and how to schedule it for free", () => {
+  const doc = read("docs/workflow.md");
+  const digest = section(doc, "### Weekly portfolio digest");
+  assert.match(digest, /scripts\/kit\.mjs digest <workspace-folder> --out ~\/digest\.md/);
+  assert.match(digest, /# cron \(crontab -e\): Mondays at 09:00/);
+  assert.match(digest, /launchd/);
+  assert.match(digest, /<key>Weekday<\/key><integer>1<\/integer><key>Hour<\/key><integer>9<\/integer><key>Minute<\/key><integer>0<\/integer>/);
+  assert.match(digest, /<string>\/opt\/homebrew\/bin\/node<\/string>/);
+  assert.match(digest, /only the newest\nrun on the default branch/);
+  assert.match(digest, /each run is a model run and counts against your plan's usage/);
+});
+
 test("AC-KIT-010: the Cursor rule lists /bootstrap-project, and the divergence agent reads docs/SPEC.md", () => {
   assert.match(read(".cursor/rules/10-workflow.mdc"), /- `\/bootstrap-project`: bring a project to the baseline/);
   assert.match(read(".claude/agents/spec-divergence-agent.md"), /`docs\/SPEC\.md` \(the canonical place, `SPEC\.md` R2\.6\)/);

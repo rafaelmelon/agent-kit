@@ -170,7 +170,7 @@ agent-kit/
 │   └── guard-diff.mjs      # Builds the diff the guard judges
 ├── scripts/
 │   ├── guard.mjs           # Commit guard for CI: --base <ref>
-│   ├── kit.mjs             # kit doctor <folder>, kit bootstrap <project>
+│   ├── kit.mjs             # kit doctor <folder>, kit bootstrap <project>, kit digest <folder>
 │   ├── templates/          # Files bootstrap adds to a project (check-task.mjs)
 │   └── validate.mjs        # Repo checks: npm run validate
 ├── .github/workflows/ci.yml  # Tests, validate and guard on every PR

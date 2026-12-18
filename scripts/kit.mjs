@@ -2,14 +2,17 @@
 // kit: workspace tools for agent-kit. No dependencies, no model calls.
 //   kit doctor <folder> [--stale-days N] [--json]   readiness of every project in a folder
 //   kit bootstrap <project> [--apply] [--git-init]  bring one project up to the baseline (dry run by default)
-import { statSync } from "node:fs";
+//   kit digest <folder> [--stale-days N] [--out FILE]  open PRs, failing CI and stale handoffs, as Markdown
+import { statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { applyBootstrap, formatPlan, planBootstrap } from "./lib/bootstrap.mjs";
+import { collect, formatDigest } from "./lib/digest.mjs";
 import { formatTable, scan } from "./lib/doctor.mjs";
 
 const USAGE = `Usage:
   node scripts/kit.mjs doctor <folder> [--stale-days N] [--json]
-  node scripts/kit.mjs bootstrap <project> [--apply] [--git-init]`;
+  node scripts/kit.mjs bootstrap <project> [--apply] [--git-init]
+  node scripts/kit.mjs digest <folder> [--stale-days N] [--out FILE]`;
 
 function fail(message) {
   console.error(`${message}\n\n${USAGE}`);
@@ -18,13 +21,16 @@ function fail(message) {
 
 function parse(argv) {
   const [command, ...rest] = argv;
-  const options = { command, target: null, json: false, apply: false, gitInit: false, staleDays: 14 };
+  const options = { command, target: null, json: false, apply: false, gitInit: false, staleDays: 14, out: null };
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
     if (arg === "--json") options.json = true;
     else if (arg === "--apply") options.apply = true;
     else if (arg === "--git-init") options.gitInit = true;
-    else if (arg === "--stale-days") {
+    else if (arg === "--out") {
+      options.out = rest[++i];
+      if (!options.out) fail("--out needs a file path");
+    } else if (arg === "--stale-days") {
       options.staleDays = Number(rest[++i]);
       if (!Number.isFinite(options.staleDays) || options.staleDays < 0) fail("--stale-days needs a number of days");
     } else if (arg.startsWith("-")) fail(`Unknown option ${arg}`);
@@ -59,6 +65,17 @@ if (options.command === "doctor") {
   } else if (plan.files.length || Object.keys(plan.scripts).length || (plan.gitMissing && options.gitInit)) {
     console.log("\ndry run: pass --apply to write");
   }
+} else if (options.command === "digest") {
+  const markdown = formatDigest(collect(directory(options.target), { staleDays: options.staleDays }));
+  if (options.out) {
+    try {
+      writeFileSync(resolve(options.out), `${markdown}\n`);
+    } catch (error) {
+      console.error(`Cannot write ${options.out}: ${error.code ?? error.message}`);
+      process.exit(2);
+    }
+    console.log(`digest written to ${resolve(options.out)}`);
+  } else console.log(markdown);
 } else {
   fail(options.command ? `Unknown command ${options.command}` : "Missing command");
 }
