@@ -28,8 +28,15 @@ Access Vercel deployments, logs, and environment variables using the `vercel` CL
 # List recent deployments
 vercel list
 
-# Get deployment details
+# Get deployment details; an alias (a production domain) shows the deployment serving it
 vercel inspect <deployment-url>
+
+# Wait for a build to finish (exits 1 at the timeout), or read its build logs
+vercel inspect <deployment-url> --wait --timeout 3m
+vercel inspect <deployment-url> --logs
+
+# Details as JSON (the git commit SHA of a deployment is in its metadata)
+vercel inspect <deployment-url> --json
 
 # Deploy manually (production)
 vercel --prod
@@ -41,12 +48,20 @@ vercel
 ### Logs
 
 ```bash
-# Stream logs for the latest production deployment
-vercel logs --follow
+# Runtime errors in production, newest first (default window: the last 30 minutes, 100 records)
+vercel logs --query 'level:error AND environment:production'
 
-# Logs for a specific deployment
-vercel logs <deployment-url>
+# One deployment, from a time until now, as JSON Lines ending with a summary line
+vercel logs --deployment <deployment-url-or-id> --since 1h --until now --json
+
+# CDN request records with server errors
+vercel logs requests --query 'httpStatus >= 500'
 ```
+
+`--limit` raises the number of records (up to 10000), and the JSON summary line
+carries a `next` cursor for `--next` when there is more. `vercel logs --help`
+lists the fields `--query` accepts; check it before relying on a flag, since the
+CLI changes (`--follow` is gone from current versions).
 
 ### Environment variables
 

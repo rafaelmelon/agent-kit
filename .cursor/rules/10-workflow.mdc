@@ -31,6 +31,9 @@ Workflows (skills in `.claude/skills/<name>/SKILL.md`, which Cursor loads):
 - `/handoff`: rewrite `.agent/handoff.md` from the current state.
 - `/bootstrap-project`: bring a project to the baseline (`AGENTS.md`, `CLAUDE.md`,
   `docs/SPEC.md`, check tiers); dry run first, asks before writing.
+- `/interview-me`: turn an idea into a GitHub Issue, one question at a time.
+- `/deploy`: preview, production only after a confirmation naming the commit,
+  then check that the live site serves it and read the logs.
 
 If a skill does not show up, run the same workflows from
 `docs/workflow.md`. Role definitions live in `.claude/agents/*.md` (plain

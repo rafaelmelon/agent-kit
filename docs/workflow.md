@@ -32,7 +32,14 @@ same workflow for agents that support native commands, rules, or skills.
 
 ## Standard development cycle
 
+The full cycle is: idea → issue → plan → build → validate → review → deploy →
+spec sync. Steps 1 and 6 below cover the new ends of it.
+
 ### 1. Create a GitHub Issue
+
+If you only have a rough idea, run `/interview-me`: it asks one question at a
+time and drafts the issue, which it creates only after you confirm, then hands
+it to the PM role.
 
 In the project repo, create a GitHub Issue with:
 - A clear title
@@ -77,7 +84,13 @@ The Build role follows the plan step by step. It will:
 - Implement only what the plan specifies, including the planned tests
 - Run type check, lint and tests after finishing
 
-Bug fixes follow the surgical rules in `SPEC.md` R8.1–R8.2.
+Bug fixes follow the surgical rules in `SPEC.md` R8.1–R8.2. When the cause is
+not obvious, the `debugging` skill gives the method: reproduce, isolate, prove
+the root cause, then a regression test that fails before the fix. Before a
+decision on auth, money, a migration or an irreversible step is built on, the
+`doubt-driven` skill has a reviewer with fresh context try to disprove it. And
+before code relies on a Next.js, Supabase or Vercel API, `source-driven` checks
+it against the current official docs.
 
 ### 4. Validate
 
@@ -111,7 +124,16 @@ When the review asks for changes, close that round with:
 `/fix-review` fixes only what the round raised. Anything new becomes a
 follow-up issue.
 
-### 6. Update The Project Spec
+### 6. Deploy
+
+After the PR is merged, `/deploy` takes the commit live: a checklist, a preview,
+and production only after you confirm the commit by name. It says "shipped"
+only once the live site serves that commit (if it serves another one, or the
+commit cannot be read, it says so instead), and then runs the `prod-logs-check`
+agent on the logs written since the deploy. It is not Claude Code's own `/ship`,
+which commits, pushes and opens a PR.
+
+### 7. Update The Project Spec
 
 Use `/update-spec` when available. Otherwise ask the agent to run the
 `update-spec` workflow manually.
@@ -157,6 +179,8 @@ MCP server such as Concord) can sit alongside it.
 | Review asked for changes | `/fix-review <number>` |
 | After merging a feature | `/update-spec` or the equivalent prompt |
 | A task closed, a decision was made, or the session is ending | `/handoff` (the agent also does it unasked) |
+| You have an idea but no issue yet | `/interview-me` |
+| A merged commit should go live | `/deploy` |
 | A project is missing the baseline (no `AGENTS.md`, spec or check tiers) | `/bootstrap-project` |
 
 ## When to use each skill
@@ -165,6 +189,9 @@ MCP server such as Concord) can sit alongside it.
 |------|-------|
 | Read/create/comment on Issues or PRs | `github` |
 | Check deploy status or logs | `vercel` |
+| Find the cause of a bug and fix it once | `debugging` |
+| Check a high-stakes decision before building on it | `doubt-driven` |
+| Rely on a Next.js, Supabase or Vercel API | `source-driven` |
 | Query the database or run migrations | `supabase` |
 | Verify UI behavior end-to-end | `browser-automation` |
 | Decide which test a change needs | `test-rules` |
