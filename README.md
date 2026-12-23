@@ -1,23 +1,62 @@
 # agent-kit
 
-Personal AI tooling hub for coding agents across Rafael Melon's projects.
+A Claude Code plugin that takes work from a GitHub issue to production, with
+checks that coding agents can't quietly skip. It also works from Cursor and
+Codex.
 
-## What This Is
+Agents write code quickly. They also skip a failing hook, relax a test to make
+it pass, or report a bug that isn't there. agent-kit is how I deal with that in
+my own projects:
 
-A portable tooling layer, not a deployable app. The neutral source of truth is
-plain Markdown (`AGENTS.md`, `SPEC.md`, `docs/`), with adapters for tools that
-support native rule or command formats.
+- **Reviews come with proof.** The reviewer has to back each blocking finding
+  with a failing test. If it can't, the finding is marked as plausible, not
+  confirmed.
+- **The quality bar doesn't drop quietly.** A commit guard blocks `--no-verify`,
+  skipped tests, new lint or type suppressions and lower coverage thresholds. An
+  exception needs a written reason on that line.
+- **You make the decisions.** You approve the plan, risky migrations, every
+  merge and every production deploy.
+- **The next session knows where you were.** A short handoff file keeps what is
+  true, what comes next and what was already rejected.
 
-It provides:
+It is opinionated: Next.js, Supabase and Vercel. The workflow and the guard are
+useful without them, but you would want to edit the rules in
+[SPEC.md](SPEC.md).
 
-- **Slash commands**: `/plan-issue`, `/review-pr`, `/fix-review`, `/update-spec`, `/handoff`, `/bootstrap-project`, `/interview-me`, `/deploy`
-- **Tooling skills**: GitHub, Vercel, Supabase, browser automation
-- **Agent roles**: PM, Plan, Build, Review, Spec Divergence
-- **Canonical rules**: shared conventions applied across projects
-- **Adapters**: Codex, Cursor, and Claude Code today; more can be added later
+## Install
 
-Project knowledge (specs, docs, architecture decisions) lives in each project
-repo.
+In Claude Code:
+
+```text
+/plugin marketplace add rafaelmelon/agent-kit
+/plugin install agent-kit@rafaelmelon
+```
+
+Then, in one of your projects:
+
+```text
+/bootstrap-project    # shows what it would add, and asks before writing
+/plan-issue 42        # turns an issue into a plan for you to approve
+```
+
+[docs/claude-code.md](docs/claude-code.md) covers the rest of the setup. For
+other tools, see [Cursor](docs/cursor.md) and [Codex](docs/codex.md).
+
+## What you get
+
+| Step | Command | What happens |
+|------|---------|--------------|
+| Idea | `/interview-me` | Asks one question at a time and writes the issue |
+| Plan | `/plan-issue` | A minimal plan, with a test per acceptance criterion |
+| Review | `/review-pr` | A review in a fresh session, with proof |
+| Fix | `/fix-review` | Closes one round of findings and replies to each |
+| Ship | `/deploy` | Preview, your confirmation, production, then a log check |
+| Document | `/update-spec` | Brings the project spec in line with the code |
+| Pause | `/handoff` | Saves where you are for the next session |
+
+Behind them there are 8 agents and 16 skills, including debugging, test rules,
+GitHub, Supabase, Vercel and browser automation. Project specs and decisions
+stay in each project's own repository.
 
 ## How it works
 
@@ -81,9 +120,9 @@ local and never committed, so it can hold private details. Chat is disposable;
 the repo holds the spec and plan, the branch holds the what, and this file holds
 the why. Limits are listed in [docs/workflow.md](docs/workflow.md#session-continuity).
 
-## Setup
+## Tokens and other tools
 
-### 0. Environment Variables
+### Environment variables
 
 Copy `.env.example` to `.env.local` and fill in your tokens:
 
@@ -107,33 +146,16 @@ Tokens needed:
 - **GitHub token**: github.com -> Settings -> Developer settings -> Personal
   access tokens (scopes: `repo`, `read:org`)
 
-## Quick start
+### Without the plugin
 
-### 1. Add To Workspace
+Any agent can read `AGENTS.md`, `SPEC.md` and `docs/workflow.md` as plain
+Markdown. Clone the repository and add it to your workspace:
 
-```json
-// rafaelmelon.code-workspace
-{
-  "folders": [
-    { "path": "agent-kit" },
-    { "path": "movie-recommender" }
-  ]
-}
-```
+- **Codex**: `AGENTS.md` is the main contract. See [docs/codex.md](docs/codex.md).
+- **Cursor**: uses `.cursor/rules` and `.cursor/mcp.json`; workflows load from
+  `.claude/skills/`. See [docs/cursor.md](docs/cursor.md).
 
-Any agent can read `AGENTS.md`, `SPEC.md`, and `docs/workflow.md` as the
-neutral contract.
-
-### 2. Tool Adapters
-
-- **Codex**: use `AGENTS.md` as the primary contract. See `docs/codex.md`.
-- **Cursor**: use `.cursor/rules` and `.cursor/mcp.json`; workflows load from
-  `.claude/skills/`.
-  See `docs/cursor.md`.
-- **Claude Code**: install as a plugin and load `SPEC.md` globally. See
-  [docs/claude-code.md](docs/claude-code.md).
-
-### 3. Workflow
+### The workflow in one line
 
 ```text
 GitHub Issue -> /plan-issue <number> -> build -> validation-agent
