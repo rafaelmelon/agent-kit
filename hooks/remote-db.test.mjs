@@ -1,0 +1,75 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { remoteWrite } from "./remote-db.mjs";
+
+const HOOK = fileURLToPath(new URL("./ask-remote-db.mjs", import.meta.url));
+const REMOTE_URL = "postgresql://postgres:x@db.abc.supabase.co:5432/postgres";
+const LOCAL_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
+test("AC-KIT-031: a Supabase call that can write to a remote database is found", () => {
+  for (const command of [
+    "supabase db push",
+    "supabase db push --linked",
+    "supabase --workdir apps/web db push --include-all",
+    "npx supabase db push",
+    "npx -y supabase@latest db push",
+    "pnpm dlx supabase db push",
+    "cd apps/web && FOO=1 supabase db push",
+    "echo y | supabase db push",
+    'bash -c "supabase db push"',
+    "/opt/homebrew/bin/supabase db push",
+    "supabase db reset --linked",
+    "supabase migration up --linked",
+    "supabase migration down --linked",
+    "supabase migration repair 20260101 --status applied",
+    `supabase migration up --db-url ${REMOTE_URL}`,
+    `supabase db push --db-url=${REMOTE_URL}`,
+    'supabase db query --linked "delete from movies"',
+    "supabase seed buckets --linked",
+    "supabase db push --dry-run && supabase db push",
+  ]) {
+    assert.ok(remoteWrite(command), command);
+  }
+});
+
+test("AC-KIT-031: local targets, dry runs, help and mentions do not ask", () => {
+  for (const command of [
+    "supabase db push --local",
+    "supabase db push --dry-run",
+    "supabase db push --help",
+    `supabase db push --db-url ${LOCAL_URL}`,
+    "supabase db reset",
+    "supabase migration up",
+    "supabase migration repair 20260101 --status applied --local",
+    'supabase db query "select 1"',
+    "supabase migration new push",
+    "supabase db diff --linked",
+    "supabase db pull",
+    'git commit -m "docs: explain supabase db push"',
+    "grep -rn 'supabase db push' docs",
+    "echo supabase db push",
+    "npm test",
+  ]) {
+    assert.equal(remoteWrite(command), null, command);
+  }
+});
+
+test("AC-KIT-031: the hook answers `ask` with the reason, and nothing otherwise", () => {
+  const run = (input) => execFileSync("node", [HOOK], { input, encoding: "utf8" });
+  const event = (command) => JSON.stringify({ tool_name: "Bash", tool_input: { command } });
+  const out = JSON.parse(run(event("supabase db push"))).hookSpecificOutput;
+  assert.equal(out.permissionDecision, "ask");
+  assert.match(out.permissionDecisionReason, /supabase db push.*R9\.7/);
+  assert.equal(run(event("supabase db reset")), "");
+  assert.equal(run("not json"), "");
+});
+
+test("AC-KIT-030: the Supabase MCP server is read-only in Claude Code and Cursor", () => {
+  for (const path of ["../.mcp.json", "../.cursor/mcp.json"]) {
+    const config = JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+    assert.ok(config.mcpServers.supabase.args.includes("--read-only"), path);
+  }
+});

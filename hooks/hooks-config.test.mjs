@@ -28,6 +28,10 @@ test("the git hook runs before every Bash call", () => {
   assert.ok(scripts("PreToolUse", "Bash").includes("hooks/git-hook.mjs"));
 });
 
+test("AC-KIT-031: the remote database hook runs before every Bash call", () => {
+  assert.ok(scripts("PreToolUse", "Bash").includes("hooks/ask-remote-db.mjs"));
+});
+
 test("the compaction hook runs before manual and automatic compaction", () => {
   const groups = config.PreCompact ?? [];
   assert.ok(groups.some((g) => !g.matcher && g.hooks.some((h) => h.command.includes("hooks/compact-handoff.mjs"))));
