@@ -156,3 +156,11 @@ test("AC-KIT-014: workflow.md has the extended cycle and places every new skill 
   assert.match(cursor, /- `\/interview-me`: turn an idea into a GitHub Issue/);
   assert.match(cursor, /- `\/deploy`: preview, production only after a confirmation naming the commit/);
 });
+
+test("AC-KIT-034: the supabase skill lists real commands and marks the destructive one", () => {
+  const skill = read(".claude/skills/supabase/SKILL.md");
+  assert.doesNotMatch(skill, /supabase db connect/);
+  assert.match(skill, /# Apply pending migrations to the local DB[^\n]*\nsupabase migration up\n/);
+  assert.match(skill, /# Destructive:[^\n]*deletes its data\nsupabase db reset\n/);
+  assert.match(skill, /only after the user confirms \(R9\.7\)\nsupabase db push\n/);
+});

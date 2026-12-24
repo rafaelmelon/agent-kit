@@ -20,18 +20,18 @@ Access Supabase databases, run migrations, and manage auth using the Supabase CL
 - `supabase` CLI installed: `brew install supabase/tap/supabase`
 - Authenticated: `supabase login`
 - Project linked: `supabase link --project-ref <ref>` (run once per project)
-- For direct DB access: connection string from Supabase dashboard → Settings → Database
+- The kit's Supabase MCP server is read-only. Schema changes go through migration files
 
 ## Key operations
 
 ### Database queries
 
 ```bash
-# Connect to local Supabase DB (when running locally)
-supabase db connect
+# Query the local database
+supabase db query "select count(*) from movies"
 
-# Or use psql with the connection string
-psql "postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres"
+# Query the linked (remote) project: read-only SQL, unless the user confirmed a write
+supabase db query --linked "select count(*) from movies"
 ```
 
 ### Migrations
@@ -40,10 +40,16 @@ psql "postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres"
 # Create a new migration
 supabase migration new <name>
 
-# Apply pending migrations to local DB
+# Apply pending migrations to the local DB, keeping its data
+supabase migration up
+
+# Destructive: recreates the local DB from the migrations and seed, and deletes its data
 supabase db reset
 
-# Push migrations to remote (staging/prod)
+# Show what a push would apply to the remote, without applying it
+supabase db push --dry-run
+
+# Push migrations to remote (staging/prod): only after the user confirms (R9.7)
 supabase db push
 
 # Diff schema changes (generates migration from local changes)
