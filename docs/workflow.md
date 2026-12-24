@@ -158,7 +158,9 @@ it can name real people, accounts and folders that a repository must not.
   each (R11.6). The branch shows what changed; this line is the why, so the next
   agent does not reopen a question that was already answered.
 - The agent rewrites it when a task closes or a decision is made, and `/handoff`
-  does it on demand. It is a snapshot under one screen, never a log.
+  does it on demand. It is a snapshot under one screen and 8,000 characters,
+  never a log: Claude Code cuts what a hook delivers at 10,000, so over that the
+  session is told to read the file instead.
 - One session per workstream: when the subject changes, start a new session and
   let it begin from the handoff.
 
@@ -208,7 +210,8 @@ node <path-to-agent-kit>/scripts/kit.mjs doctor <workspace-folder>
 
 It prints one row per project (git, `AGENTS.md`, `CLAUDE.md`, spec, handoff
 age, CI, check tiers) and a `flags` column with what to fix. It only checks
-whether files exist and reads `package.json` scripts, the git remote and
+whether files exist and reads `package.json` scripts, the git remote, the length
+of the handoff (flagged over 8,000 characters) and
 `.claude-plugin/plugin.json` (to recognise this toolkit); it never opens secret
 files. A project it cannot read shows as `unreadable` and does not stop the table. Add `--json` for scripts, `--stale-days N` to change when a
 handoff counts as old (default 14).

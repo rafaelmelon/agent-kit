@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: Find and fix a bug by method: reproduce it, isolate it, prove the root cause, fix that one cause, and leave a regression test that fails on the unfixed code. Use when something is broken, a test or build fails for an unclear reason, or a fix has already failed once.
+description: "Find and fix a bug by method: reproduce it, isolate it, prove the root cause, fix that one cause, and leave a regression test that fails on the unfixed code. Use when something is broken, a test or build fails for an unclear reason, or a fix has already failed once."
 ---
 
 # Debugging

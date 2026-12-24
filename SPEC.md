@@ -109,7 +109,7 @@ more specific instruction.
 | R9.4 | Migrations stay backward compatible with the previous app version: add before remove, widen before narrow, rename in steps across releases. |
 | R9.5 | Every new Supabase table enables RLS and defines its policies in the same migration. |
 | R9.6 | Each migration file starts with `-- migration-risk: LOW`, `MEDIUM` or `HIGH`. |
-| R9.7 | Never apply migrations to a remote database (`supabase db push`) without explicit user confirmation. |
+| R9.7 | Never write to a remote database (`supabase db push`) without explicit user confirmation. The plugin asks before such a Supabase CLI command, and its Supabase MCP server is read-only. |
 
 ## R10 — Communication
 
@@ -125,7 +125,7 @@ more specific instruction.
 | ID | Rule |
 |----|------|
 | R11.1 | Each project keeps its working state in `.agent/handoff.md`. It is local and never committed (the plugin's SessionStart hook adds `.agent/` to `.git/info/exclude`), so it may hold private details, and it is never copied into issues, PRs or commits. |
-| R11.2 | Fixed shape, one screen: `# Handoff`, then `## State` (what is true now), `## Next` (numbered, in order), `## Decisions` (settled, dated, not to be reopened) and `## Resume` (the first file, command or question). A snapshot, not a log: rewrite it, never append history. |
+| R11.2 | Fixed shape, one screen and at most 8,000 characters (a longer one does not reach the session whole): `# Handoff`, then `## State` (what is true now), `## Next` (numbered, in order), `## Decisions` (settled, dated, not to be reopened) and `## Resume` (the first file, command or question). A snapshot, not a log: rewrite it, never append history. |
 | R11.3 | The agent reads it when a session starts (the hook injects it; other tools read it first) and updates it without being asked: when a task closes, when a decision is made, and before a session ends or is compacted. `/handoff` rewrites it on demand. |
 | R11.4 | One session per workstream. When the work changes subject (another repository, another system), say so and suggest a new session that starts from the handoff. |
 | R11.5 | Headings stay in English; the content is in the user's language. |

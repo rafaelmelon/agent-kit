@@ -65,9 +65,10 @@ function scan(command) {
     if (word !== null) words.push(word);
     word = null;
   };
-  const endSegment = () => {
+  const endSegment = (separator) => {
     endWord();
-    if (words.length) segments.push(words);
+    // `pipes`, not enumerable so a segment still compares as its words: the output feeds the next command.
+    if (words.length) segments.push(Object.defineProperty(words, "pipes", { value: separator === "|" || separator === "|&" }));
     words = [];
   };
   for (let i = 0; i < command.length; i += 1) {
@@ -125,7 +126,7 @@ function scan(command) {
         word = (word ?? "") + c;
         continue;
       }
-      endSegment();
+      endSegment(separator);
       i += separator.length - 1;
       if (separator === "\n" && heredocs.length) i = skipHeredocs(command, i + 1, heredocs.splice(0)) - 1;
     }
@@ -137,7 +138,7 @@ function scan(command) {
 const assignmentsOf = (words) => Object.fromEntries(words.filter((w) => ASSIGNMENT.test(w)).map((w) => w.split(/=(.*)/s).slice(0, 2)));
 
 /** Index of the first word after leading assignments and wrappers, with their options. */
-function commandStart(words) {
+export function commandStart(words) {
   let i = 0;
   while (i < words.length) {
     const w = words[i];

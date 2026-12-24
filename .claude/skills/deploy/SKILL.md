@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Ship a merged commit to Vercel safely: pre-deploy checklist, a preview first, production only after an explicit confirmation naming the commit, a check that the live site serves that commit, and a post-deploy log check. Use when a change is merged and ready to go live, or when asked to deploy, release or ship.
+description: "Ship a merged commit to Vercel safely: pre-deploy checklist, a preview first, production only after an explicit confirmation naming the commit, a check that the live site serves that commit, and a post-deploy log check. Use when a change is merged and ready to go live, or when asked to deploy, release or ship."
 ---
 
 # /deploy

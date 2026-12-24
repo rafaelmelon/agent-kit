@@ -20,18 +20,23 @@ Access Supabase databases, run migrations, and manage auth using the Supabase CL
 - `supabase` CLI installed: `brew install supabase/tap/supabase`
 - Authenticated: `supabase login`
 - Project linked: `supabase link --project-ref <ref>` (run once per project)
-- For direct DB access: connection string from Supabase dashboard → Settings → Database
+- The kit's Supabase MCP server is read-only. Schema changes go through migration files
+
+## Which database a command reaches
+
+Check `supabase --version` first. In CLI 2, `db push`, `db pull` and `migration repair` reach the linked (remote) project by default, and `--linked` aims other commands at it. In CLI 3 every command is local by default: `--remote` aims it at the linked project, and `--linked` is deprecated. `npx supabase` runs the newest version unless the project pins one.
 
 ## Key operations
 
 ### Database queries
 
 ```bash
-# Connect to local Supabase DB (when running locally)
-supabase db connect
+# Query the local database
+supabase db query "select count(*) from movies"
 
-# Or use psql with the connection string
-psql "postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres"
+# Query the linked (remote) project: read-only SQL, unless the user confirmed a write
+supabase db query --linked "select count(*) from movies"                # CLI 2
+supabase db query --remote --read-only "select count(*) from movies"    # CLI 3
 ```
 
 ### Migrations
@@ -40,10 +45,16 @@ psql "postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres"
 # Create a new migration
 supabase migration new <name>
 
-# Apply pending migrations to local DB
+# Apply pending migrations to the local DB, keeping its data
+supabase migration up
+
+# Destructive: recreates the local DB from the migrations and seed, and deletes its data
 supabase db reset
 
-# Push migrations to remote (staging/prod)
+# Show what a push would apply to the remote, without applying it (CLI 3: add --remote)
+supabase db push --dry-run
+
+# Push migrations to remote (staging/prod; CLI 3: add --remote): only after the user confirms (R9.7)
 supabase db push
 
 # Diff schema changes (generates migration from local changes)
@@ -89,7 +100,7 @@ Follow `SPEC.md` R9 for every migration:
 3. **Stay backward compatible.** The previous app version must keep working on the new schema: add before you remove, widen before you narrow, and rename in steps (add new, copy data, switch readers, drop old in a later release).
 4. **RLS on every new table.** `alter table ... enable row level security;` plus explicit policies, in the same migration.
 5. **Write the risk at the top of the file:** `-- migration-risk: LOW | MEDIUM | HIGH`, and for HIGH, who approved it.
-6. **Never run `supabase db push` against production without the user's go-ahead.**
+6. **Never run `supabase db push` against a remote database without the user's go-ahead.**
 
 ## Notes
 
