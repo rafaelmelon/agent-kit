@@ -63,14 +63,22 @@ export function checkFrontmatter(repo) {
   return out;
 }
 
+function isJson(value) {
+  try {
+    return Boolean(JSON.parse(value));
+  } catch {
+    return false;
+  }
+}
+
 /** Why a strict YAML parser would reject or cut a one-line frontmatter value, or null. */
 export function yamlProblem(value) {
-  const quote = /^["']/.exec(value)?.[0];
-  if (quote) return value.length > 1 && value.endsWith(quote) ? null : "opens a quote that does not close";
-  if (/^\[.*\]$|^\{.*\}$/.test(value)) return null;
+  if (/^["']/.test(value)) return /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/.test(value) ? null : "opens a quote that does not close at its end";
+  if (/^\[[\w<][^[\]{}"'#:,]*(?:,\s*[\w<][^[\]{}"'#:,]*)*\]$/.test(value) || isJson(value)) return null;
+  if (/^[-?:](?:\s|$)/.test(value)) return `starts with \`${value[0]} \`, which has a meaning in YAML`;
   if (/^[[\]{},&*!|>%@`]/.test(value)) return `starts with \`${value[0]}\`, which has a meaning in YAML`;
   if (/:(?:\s|$)/.test(value)) return "has an unquoted `: `";
-  return /\s#/.test(value) ? "has an unquoted ` #`, which starts a comment" : null;
+  return /(?:^|\s)#/.test(value) ? "has an unquoted `#`, which starts a comment" : null;
 }
 
 /** R7.7: frontmatter is valid YAML for every tool, not only for Claude Code's lenient reader. */

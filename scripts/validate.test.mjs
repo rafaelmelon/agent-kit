@@ -60,7 +60,7 @@ const CASES = [
   ["an agent pinned to a model ID", { ".claude/agents/a-agent.md": AGENT.replace("inherit", "claude-opus-5-5") }, "[R7.7] pins `model: claude-opus-5-5`"],
   ["an unquoted colon in a description", { ".claude/skills/s/SKILL.md": SKILL.replace("Does s.", "Does s: well.") }, ".claude/skills/s/SKILL.md: [R7.7] `description` has an unquoted `: `"],
   ["an unquoted colon in a Cursor rule", { ".cursor/rules/a.mdc": "---\ndescription: Rule: always.\n---\n" }, ".cursor/rules/a.mdc: [R7.7] `description` has an unquoted `: `"],
-  ["a quote that does not close", { ".claude/skills/s/SKILL.md": SKILL.replace("Does s.", '"Does s.') }, "[R7.7] `description` opens a quote that does not close"],
+  ["a quote that does not close", { ".claude/skills/s/SKILL.md": SKILL.replace("Does s.", '"Does s.') }, "[R7.7] `description` opens a quote that does not close at its end"],
   ["a source file over 300 lines", { "scripts/big.mjs": "x;\n".repeat(301) }, "scripts/big.mjs: [R1.1] has 301 lines (max 300)"],
   ["a Cursor command copy", { ".cursor/commands/plan-issue.md": "# /plan-issue\n" }, ".cursor/commands/plan-issue.md: [R7.3] is a command copy"],
   ["a Claude command copy", { ".claude/commands/plan-issue.md": "# /plan-issue\n" }, ".claude/commands/plan-issue.md: [R7.3] is a command copy"],
@@ -129,7 +129,13 @@ test("--root without a value prints usage instead of crashing", () => {
 });
 
 test("AC-KIT-035: values that YAML reads as written are accepted", () => {
-  for (const value of ["Plain text.", '"Quoted: with a colon"', "'Single: too'", "[feature-slug]", "<pr-number> [owner/repo]", "true", "See https://example.com/a"]) {
+  for (const value of ["Plain text.", '"Quoted: with a colon"', "'Single: it''s too'", '"An \\"escaped\\" quote"', '["Read", "Bash"]', "-x", "[feature-slug]", "[Read, Bash]", "<pr-number> [owner/repo]", "true", "See https://example.com/a"]) {
     assert.equal(yamlProblem(value), null, value);
+  }
+});
+
+test("AC-KIT-035: values that YAML rejects or cuts are reported", () => {
+  for (const value of ['"Say "hi" now"', "'it's'", '"ends in a backslash\\"', "[a] [b]", "[|]", "[a", "{a} b", "- foo", "? foo", "a: b", "a #b", "#b", "@a", "`a`"]) {
+    assert.ok(yamlProblem(value), value);
   }
 });
