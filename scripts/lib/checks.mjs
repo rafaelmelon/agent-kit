@@ -63,6 +63,30 @@ export function checkFrontmatter(repo) {
   return out;
 }
 
+/** Why a strict YAML parser would reject or cut a one-line frontmatter value, or null. */
+export function yamlProblem(value) {
+  const quote = /^["']/.exec(value)?.[0];
+  if (quote) return value.length > 1 && value.endsWith(quote) ? null : "opens a quote that does not close";
+  if (/^\[.*\]$|^\{.*\}$/.test(value)) return null;
+  if (/^[[\]{},&*!|>%@`]/.test(value)) return `starts with \`${value[0]}\`, which has a meaning in YAML`;
+  if (/:(?:\s|$)/.test(value)) return "has an unquoted `: `";
+  return /\s#/.test(value) ? "has an unquoted ` #`, which starts a comment" : null;
+}
+
+/** R7.7: frontmatter is valid YAML for every tool, not only for Claude Code's lenient reader. */
+export function checkFrontmatterYaml(repo) {
+  const out = [];
+  for (const file of repo.files.filter((f) => isAgent(f) || isSkill(f) || /^\.cursor\/rules\/[^/]+\.mdc$/.test(f))) {
+    const block = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(repo.read(file).replace(/\r\n/g, "\n"))?.[1] ?? "";
+    for (const line of block.split("\n")) {
+      const [, key, value] = /^([A-Za-z][\w-]*):\s*(.*?)\s*$/.exec(line) ?? [];
+      const problem = value && yamlProblem(value);
+      if (problem) out.push(violation(file, "R7.7", `\`${key}\` ${problem}`, "put the value in double quotes"));
+    }
+  }
+  return out;
+}
+
 /** R1.1: source and config files stay under 300 lines; Markdown is exempt. */
 export function checkLineLimits(repo) {
   const out = [];
@@ -154,7 +178,7 @@ export function checkLinks(repo) {
   return out;
 }
 
-export const CHECKS = [checkPluginAgents, checkFrontmatter, checkLineLimits, checkNoCommandCopies, checkBudgets, checkLinks];
+export const CHECKS = [checkPluginAgents, checkFrontmatter, checkFrontmatterYaml, checkLineLimits, checkNoCommandCopies, checkBudgets, checkLinks];
 
 export function runChecks(repo) {
   return CHECKS.flatMap((check) => check(repo));
