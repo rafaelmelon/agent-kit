@@ -164,3 +164,9 @@ test("AC-KIT-034: the supabase skill lists real commands and marks the destructi
   assert.match(skill, /# Destructive:[^\n]*deletes its data\nsupabase db reset\n/);
   assert.match(skill, /only after the user confirms \(R9\.7\)\nsupabase db push\n/);
 });
+
+test("AC-KIT-034: the supabase skill says how CLI 2 and CLI 3 choose the database", () => {
+  const skill = read(".claude/skills/supabase/SKILL.md");
+  assert.match(skill, /In CLI 3 every command is local by default: `--remote`/);
+  assert.match(skill, /supabase db query --remote --read-only/);
+});

@@ -132,26 +132,39 @@ The hook judges each command in a Bash call:
 - **Denied:** reading, copying or writing a secret `.env` file; a wildcard that
   can match one (`cat .e*`); a recursive `grep` over a folder that holds one,
   up to three levels down. Use `git grep`, or add `--exclude='.env*'`.
+  Naming one next to parentheses, a piped `{ … }` or `$_` is denied too, because
+  the name could reach a command that opens it.
 - **Allowed:** naming one without opening it, in a commit message, `echo`, `ls`
   or `git check-ignore`; templates such as `.env.example`; and `.envrc`.
 
 A mention it cannot explain, such as one inside a Python heredoc, is denied. It
 stops accidents, not a determined bypass: it does not see `find -exec`,
-`rg -uu`, a name kept in a variable from an earlier call, or a script that
-opens the file. It lists file names and never opens a secret file.
+`rg -uu`, a folder listing piped to a command that opens files
+(`ls -a | xargs cat`), a name kept in a variable from an earlier call, or a
+script that opens the file. It lists file names and never opens a secret file.
 
 ## Remote databases
 
 The plugin's Supabase MCP server runs with `--read-only`, and the
-`ask-remote-db` hook asks you before `supabase db push`, and before `db reset`,
-`db query`, `migration up`, `migration down`, `migration repair` or
-`seed buckets` aimed at a linked project or a remote `--db-url` (SPEC.md R9.7).
-Local targets, `--dry-run` and a `db query` whose inline SQL only reads do not
-ask. SQL it cannot see, in a file or a variable, does. In an unattended `-p`
+`ask-remote-db` hook asks you before a Supabase CLI call that can write to a
+remote database (SPEC.md R9.7):
+
+- **`db push`, `db pull`, `migration repair`:** always, unless the call says
+  `--local`. A pull also records the migration in the remote history. CLI 3 made
+  them local by default, but the hook cannot tell which version runs.
+- **`db reset`, `db query`, `migration up`, `migration down`,
+  `migration squash`, `seed buckets`:** when aimed at a remote with `--linked`,
+  `--remote`, `--project-ref` or `--db-url`.
+
+It does not ask for a local URL, `--dry-run`, `db pull --declarative`, or a
+`db query` that only reads: inline SQL made of `select`, `with`, `explain` or
+`show`, or the CLI 3 flag `--read-only`. It does ask when it cannot be sure, as
+with SQL in a file or a variable, or with a comment in it. In an unattended `-p`
 run nobody can answer, so the call is denied.
 
 It does not see a write inside an npm script or a script file, a direct `psql`,
-or a `select` that calls a function with side effects.
+a launcher it does not know, or a `select` that calls a function with side
+effects.
 
 To let one project write through MCP, add a second server to that project's own
 `.mcp.json`, limited to it:
