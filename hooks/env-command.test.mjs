@@ -1,0 +1,102 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { secretReach } from "./env-command.mjs";
+
+const HOOK = fileURLToPath(new URL("./block-env-access.mjs", import.meta.url));
+const created = [];
+after(() => created.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+/** A folder with the given files; secret ones are unreadable, so opening one would fail. */
+function folder(...paths) {
+  const dir = mkdtempSync(join(tmpdir(), "env-guard-"));
+  created.push(dir);
+  for (const path of paths) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), "TOKEN=not-a-real-secret\n");
+    if (/\.env(?!\.example)/.test(path)) chmodSync(join(dir, path), 0o000);
+  }
+  return dir;
+}
+
+const denied = (commands, cwd = "/") => commands.forEach((c) => assert.ok(secretReach(c, cwd), `should deny: ${c}`));
+const allowed = (commands, cwd = "/") => commands.forEach((c) => assert.equal(secretReach(c, cwd), null, `should allow: ${c}`));
+
+test("AC-KIT-032: a wildcard that can match a secret env file is denied", () => {
+  denied(["cat .e*", "cat .en?", "cat .??*", "cat .*", "head apps/web/.e*", "cat .[e]nv", "cat .{env,npmrc}", "cp .e* /tmp/x", 'bash -c "cat .e*"', 'echo "$(cat .e*)"', "ls .e* | xargs cat", "cat < .en?"]);
+});
+
+test("AC-KIT-032: other wildcards, and patterns in quotes, are allowed", () => {
+  allowed(["cat *.ts", "ls .e*", "ls -d .*", "rm -rf .next/*", "cat .eslintrc*", "cat .github/*", "cat .env.example*", "grep -E '.*foo' a.ts", 'grep -oE "https://.*" a.md', "sed 's/.*//' a.txt", "jq '.[] | .name' a.json", 'jq ".[\\"env\\"]" a.json', "node -e 'a.match(/.*/)'", "git log --oneline -- src/*"]);
+});
+
+test("AC-KIT-032: a recursive grep over a folder that holds a secret env file is denied", () => {
+  const dir = folder("apps/web/.env.local", "src/a.ts", "docs/a.md");
+  denied(["grep -rn TOKEN .", "grep -r TOKEN", "grep -R TOKEN apps", "grep --recursive TOKEN .", "grep -rnA 3 TOKEN .", "grep -r -e TOKEN .", "cd apps && grep -r TOKEN .", "grep -rn TOKEN . 2>/dev/null | head", `grep -r TOKEN ${dir}`], dir);
+  assert.equal(secretReach("grep -rn TOKEN .", dir), "grep");
+});
+
+test("AC-KIT-032: a recursive grep that cannot print one is allowed", () => {
+  const dir = folder("apps/web/.env.local", "src/a.ts", "node_modules/x/.env");
+  allowed(["grep -rn TOKEN src", "grep -n TOKEN src/a.ts", "grep -rl TOKEN .", "grep -rn --include='*.ts' TOKEN .", "grep -rn --exclude='.env*' TOKEN .", "grep -rn --exclude-dir=web TOKEN .", "git grep TOKEN", "grep -rn TOKEN $(ls src)"], dir);
+  allowed(["grep -rn TOKEN ."], folder("src/a.ts", ".env.example", "node_modules/x/.env"));
+});
+
+test("AC-KIT-033: naming a secret env file without opening it is allowed", () => {
+  allowed([
+    'git commit -m "docs: explain .env handling"',
+    'git add a.md && git commit -q -m "fix: x" -m "Reads .env.local no more"',
+    "git commit -m \"$(cat <<'EOF'\nfix: x\n\nNever opens .env files.\nEOF\n)\"",
+    'echo ".env" >> .gitignore',
+    "echo .env.local",
+    "ls -la .env",
+    "ls .env* && npm test",
+    "git check-ignore .env",
+    "git commit -q -F - <<'EOF'\nfix: never opens .env files\nEOF",
+    "cat a.json | head -3; ls -a .env* 2>/dev/null | head",
+    "ls .env.local >/dev/null 2>&1 && echo yes | wc -l",
+    "git -C apps/web check-ignore -v .env.local",
+  ]);
+});
+
+test("AC-KIT-033: reading one, or writing into it, is still denied next to a harmless mention", () => {
+  denied([
+    "ls .env && cat .env",
+    'git commit -m "docs: .env" && cat .env',
+    'git commit -m "$(cat .env)"',
+    "git commit -m \"$(cat <<'EOF'\nx\nEOF\ncat .env\n)\"",
+    'git commit -m "$(cat <<EOF\n$(cat .env)\nEOF\n)"',
+    "git commit -F .env",
+    "git commit -m x .env",
+    "git add .env",
+    "echo X=1 > .env",
+    "echo X=1 >> .env.local",
+    "echo X=1 >.env",
+    "echo X=1 >| .env",
+    "ls .env* | xargs cat",
+    "ls .env* | head -1 | xargs cat",
+    "ls .env* | while read f; do cat $f; done",
+    "git commit -F - <<'EOF'\nx\nEOF\ncat .env",
+    "git commit -F - < .env",
+    "cat $(ls .env*)",
+    "F=.env; cat $F",
+    "for f in .env; do cat $f; done",
+    'cat .e""nv',
+    "cat <<EOF > .env\nX=1\nEOF",
+    "python3 - <<'EOF'\nprint(open('.env').read())\nEOF",
+    'bash -c "cat .env"',
+  ]);
+});
+
+test("the hook uses the session's folder and says how to search instead", () => {
+  const dir = folder(".env", "src/a.ts");
+  const run = (command) => execFileSync("node", [HOOK], { input: JSON.stringify({ tool_name: "Bash", cwd: dir, tool_input: { command } }), encoding: "utf8" });
+  const out = JSON.parse(run("grep -rn TOKEN .")).hookSpecificOutput;
+  assert.equal(out.permissionDecision, "deny");
+  assert.match(out.permissionDecisionReason, /git grep/);
+  assert.equal(run("grep -rn TOKEN src"), "");
+});

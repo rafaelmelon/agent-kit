@@ -65,9 +65,10 @@ function scan(command) {
     if (word !== null) words.push(word);
     word = null;
   };
-  const endSegment = () => {
+  const endSegment = (separator) => {
     endWord();
-    if (words.length) segments.push(words);
+    // `pipes`, not enumerable so a segment still compares as its words: the output feeds the next command.
+    if (words.length) segments.push(Object.defineProperty(words, "pipes", { value: separator === "|" || separator === "|&" }));
     words = [];
   };
   for (let i = 0; i < command.length; i += 1) {
@@ -125,7 +126,7 @@ function scan(command) {
         word = (word ?? "") + c;
         continue;
       }
-      endSegment();
+      endSegment(separator);
       i += separator.length - 1;
       if (separator === "\n" && heredocs.length) i = skipHeredocs(command, i + 1, heredocs.splice(0)) - 1;
     }

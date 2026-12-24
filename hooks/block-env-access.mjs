@@ -1,10 +1,16 @@
 #!/usr/bin/env node
-import { decide } from "./env-guard.mjs";
+import { denial } from "./env-guard.mjs";
 
-const REASON =
-  "Blocked by agent-kit: .env files hold secrets and are off limits (SPEC.md R1.2, R6.1). " +
-  "Reference variables by name ($VAR) and read .env.example for the list. " +
-  "To read a JSON field named env with jq, write .[\"env\"] instead of .env.";
+const BASE = "Blocked by agent-kit: .env files hold secrets and are off limits (SPEC.md R1.2, R6.1). ";
+const REASONS = {
+  file:
+    "Reference variables by name ($VAR) and read .env.example for the list. " +
+    "To read a JSON field named env with jq, write .[\"env\"] instead of .env.",
+  wildcard: "This wildcard can match one. Name the files you want instead.",
+  grep:
+    "This recursive grep would print the lines of one in that folder. " +
+    "Use `git grep`, search a narrower folder, or add --exclude='.env*'.",
+};
 
 async function readStdin() {
   let data = "";
@@ -20,13 +26,14 @@ async function main() {
   } catch {
     return;
   }
-  if (decide(event) !== "deny") return;
+  const why = denial(event);
+  if (!why) return;
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
-        permissionDecisionReason: REASON,
+        permissionDecisionReason: BASE + REASONS[why],
       },
     }),
   );
