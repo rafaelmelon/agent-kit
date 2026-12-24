@@ -138,7 +138,7 @@ function scan(command) {
 const assignmentsOf = (words) => Object.fromEntries(words.filter((w) => ASSIGNMENT.test(w)).map((w) => w.split(/=(.*)/s).slice(0, 2)));
 
 /** Index of the first word after leading assignments and wrappers, with their options. */
-function commandStart(words) {
+export function commandStart(words) {
   let i = 0;
   while (i < words.length) {
     const w = words[i];
