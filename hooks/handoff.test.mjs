@@ -117,8 +117,9 @@ test("AC-KIT-028: a handoff over the hook limit arrives as an order to read it, 
   for (const source of ["startup", "resume", "compact"]) {
     const context = sessionStart({ cwd: dir, source });
     assert.ok(context.length < CLAUDE_CODE_CAP, `${source}: ${context.length}`);
-    assert.match(context, /Read \.agent\/handoff\.md in full before any other work/);
-    assert.match(context, /rewrite it as a snapshot of at most 8000 characters/);
+    assert.match(context, /[Rr]ead \.agent\/handoff\.md in full/);
+    assert.match(context, /before any other work/);
+    assert.match(context, /as a snapshot of at most 8000 characters/);
     assert.match(context, /1\. Ship the fix/);
     assert.match(context, /Open docs\/SPEC\.md/);
     assert.doesNotMatch(context, /one very long line/);
@@ -152,4 +153,13 @@ test("AC-KIT-028: the limit is exact: whole up to it, shortened one character la
   assert.match(handoffContext(dir), /^Handoff from earlier sessions/);
   withHandoff(dir, "x".repeat(HOOK_LIMIT - frame + 1));
   assert.match(handoffContext(dir), /too long to deliver/);
+});
+
+test("AC-KIT-028: after a compaction, a long handoff is read before it is updated, in one order", () => {
+  const dir = repo();
+  withHandoff(dir, `# Handoff\n\n${"x".repeat(HOOK_LIMIT)}\n`);
+  const context = sessionContext(dir, "compact");
+  assert.match(context, /^This conversation was just compacted\. .*First read \.agent\/handoff\.md in full, then bring it up to date from the summary above/);
+  assert.doesNotMatch(context, /resume from it, then rewrite/);
+  assert.ok(!context.includes(AFTER_COMPACT));
 });

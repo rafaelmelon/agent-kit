@@ -44,18 +44,21 @@ const CUT = "\n[cut: read the file for the rest]";
 const cutTo = (text, room) => (text.length <= room ? text : `${text.slice(0, Math.max(0, room - CUT.length))}${CUT}`);
 
 /** What a session gets when the handoff does not fit: read the file, plus Next and Resume as far as they fit. */
-function shortContext(text, room) {
+function shortContext(text, room, compacted) {
+  const steps = compacted
+    ? `First read ${HANDOFF} in full, then bring it up to date from the summary above, as a snapshot of at most ${MAX_CHARS} characters, before any other work. `
+    : `Read ${HANDOFF} in full before any other work, resume from it, then rewrite it as a snapshot of at most ${MAX_CHARS} characters. `;
   const head =
+    (compacted ? "This conversation was just compacted. " : "") +
     `The handoff from earlier sessions (${HANDOFF}, SPEC R11) is ${text.length} characters, too long to deliver here. ` +
-    `Read ${HANDOFF} in full before any other work, resume from it, then rewrite it as a snapshot of at most ${MAX_CHARS} characters. ` +
-    "Never copy it into issues, PRs or commits.";
+    `${steps}Never copy it into issues, PRs or commits.`;
   const resume = cutTo(section(text, "Resume"), Math.floor(room / 4));
   const next = cutTo(section(text, "Next"), room - head.length - resume.length - 4);
   return [head, next, resume].filter(Boolean).join("\n\n");
 }
 
-/** What the session is told when it starts, within `limit` characters. */
-export function handoffContext(cwd, limit = HOOK_LIMIT) {
+/** What the session is told when it starts, within HOOK_LIMIT characters; after a compaction, updating the handoff comes first. */
+export function handoffContext(cwd, compacted = false) {
   const path = join(cwd, HANDOFF);
   if (!existsSync(path)) {
     return `No ${HANDOFF} in this project yet. Create it (SPEC R11) as soon as this session leaves work pending.`;
@@ -63,18 +66,14 @@ export function handoffContext(cwd, limit = HOOK_LIMIT) {
   const text = readFileSync(path, "utf8").trim();
   const lines = text.split("\n").length;
   const long = lines > MAX_LINES ? `\n\nIt is ${lines} lines, over ${MAX_LINES}: rewrite it down to the current state.` : "";
-  const full = `Handoff from earlier sessions (${HANDOFF}, SPEC R11). Resume from it, keep it current when a task closes or a decision is made, and never copy it into issues, PRs or commits.${long}\n\n${text}`;
-  return full.length <= limit ? full : shortContext(text, limit);
+  const full = `${compacted ? `${AFTER_COMPACT}\n\n` : ""}Handoff from earlier sessions (${HANDOFF}, SPEC R11). Resume from it, keep it current when a task closes or a decision is made, and never copy it into issues, PRs or commits.${long}\n\n${text}`;
+  return full.length <= HOOK_LIMIT ? full : shortContext(text, HOOK_LIMIT, compacted);
 }
 
 export const AFTER_COMPACT = `This conversation was just compacted. Bring ${HANDOFF} up to date first, from the summary above, before any other work.`;
 
-/** What SessionStart hands over; after a compaction, updating the handoff comes first. */
-export function sessionContext(cwd, source) {
-  if (source !== "compact" || !existsSync(join(cwd, HANDOFF))) return handoffContext(cwd);
-  const first = `${AFTER_COMPACT}\n\n`;
-  return first + handoffContext(cwd, HOOK_LIMIT - first.length);
-}
+/** What SessionStart hands over for a source: startup, resume, clear or compact. */
+export const sessionContext = (cwd, source) => handoffContext(cwd, source === "compact");
 
 /** PreCompact stdout, which steers the compaction summary; empty without a handoff. */
 export function compactInstructions(cwd) {
