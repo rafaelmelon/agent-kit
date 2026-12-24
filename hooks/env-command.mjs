@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { isSecretEnvPath, isTemplateSuffix } from "./env-guard.mjs";
-import { commitOptions, expandSegments, parseGit } from "./git-command.mjs";
+import { commandStart, commitOptions, expandSegments, parseGit } from "./git-command.mjs";
 
 const ENV_TOKEN = /(?:^|[\s"'`=:(<>|&;/])\.env((?:\.[A-Za-z0-9_-]+)*)(?![A-Za-z0-9_])/g;
 const SAMPLES = [".env", ".env.local", ".env.production"];
@@ -15,8 +15,9 @@ const NAMES_ONLY = new Set(["echo", "printf", "ls"]);
 // Commands that treat piped-in names as text; `xargs`, `while read` or a shell could open them.
 const TEXT_FILTERS = new Set(["head", "tail", "wc", "cut", "sort", "uniq", "grep", "cat", "tr"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
-const REDIRECT = /^(?:\d*|&)(?:>>?|<)$/;
-const REDIRECT_INTO = /[<>]\s*[^\s<>]*\.env/;
+// Groups, substitutions and `$_`: a name printed or used there can reach any command.
+const GROUPED = /[()`]|(?:^|[\s;])(?:\}|fi|done|esac)(?=[\s;|])[^;\n|]*\|(?!\|)/;
+const LAST_ARGUMENT = /\$\{?_(?!\w)/;
 const MAX_WALK_DEPTH = 3;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "build"]);
 
@@ -46,27 +47,31 @@ function namesTravel(segments, index) {
   return false;
 }
 
+const baseName = (word) => word?.split("/").pop();
+
 /** Whether a simple command only names the files in its words, without opening them. */
-function onlyNames(segments, index) {
+function onlyNames(segments, index, contained) {
   const { words, via } = segments[index];
   const git = parseGit(words);
   if (git?.sub === "commit") return countIn(words) === countIn(commitOptions(git.args).messages);
-  if (GREPS.has(words[0])) return countIn(words) === countIn(words.filter((w) => w.startsWith("--exclude=")));
+  if (GREPS.has(baseName(words[commandStart(words)]))) return countIn(words) === countIn(words.filter((w) => w.startsWith("--exclude=")));
   // The printed names could feed another command: `ls .env* | xargs cat`, `cat $(ls .env*)`.
-  if (via || namesTravel(segments, index)) return false;
+  if (via || !contained || namesTravel(segments, index)) return false;
   if (!NAMES_ONLY.has(words[0]) && git?.sub !== "check-ignore") return false;
-  return !words.some((word, i) => mentions(word) && (REDIRECT.test(words[i - 1] ?? "") || REDIRECT_INTO.test(word)));
+  // Any redirect counts, `>&` and zsh's `>!` included; quotes are gone here, so a quoted `>` does too.
+  return !words.some((word, i) => mentions(word) && (/[<>][&|!]*$/.test(words[i - 1] ?? "") || /[<>]/.test(word)));
 }
 
 /** Every mention must be in a command that only names files; one left over (a heredoc, a comment) is not explained. */
 function namesReachSecrets(command, segments) {
   const text = withoutMessageHeredocs(command);
   const parsed = text === command ? segments : expandSegments(text);
+  const contained = namesStay(text);
   let explained = 0;
   for (const [index, { words }] of parsed.entries()) {
     const count = countIn(words);
     if (!count) continue;
-    if (!onlyNames(parsed, index)) return true;
+    if (!onlyNames(parsed, index, contained)) return true;
     explained += count;
   }
   return mentions(text) > explained;
@@ -108,43 +113,54 @@ function globReachesSecrets(word) {
   return Boolean(pattern) && SAMPLES.some((name) => pattern.test(name));
 }
 
-/** Blanks what the shell does not expand (quotes, heredocs, comments), keeping `$(…)` and backticks. */
+/**
+ * Blanks what the shell does not expand (quotes, heredocs, comments), keeping
+ * `$(…)` and backticks. One pass, so an apostrophe inside double quotes or a
+ * comment does not open a string.
+ */
 function unquoted(command) {
   return command
     .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=[ \t]*(?:\n|\)|$))/g, "$3")
-    .replace(/\\[\s\S]/g, "_")
-    .replace(/'[^']*'/g, "_")
-    .replace(/"([^"]*)"/g, (_, inner) => `_${(inner.match(/\$\([^()]*\)|`[^`]*`/g) ?? []).join(" ")}`)
-    .replace(/(^|\s)#[^\n]*/g, "$1");
+    .replace(/\\[\s\S]|'[^']*'|"((?:[^"\\]|\\[\s\S])*)"|(?<=^|[\s;])#[^\n]*/g, (whole, inner) => {
+      if (whole[0] === "#") return "";
+      return `_${(inner?.replace(/\\[\s\S]/g, "_").match(/\$\([^()]*\)|`[^`]*`/g) ?? []).join(" ")}`;
+    });
 }
+
+/** Whether names printed by `ls` or `echo` stay in their own pipeline. */
+const namesStay = (command) => !GROUPED.test(unquoted(command)) && !LAST_ARGUMENT.test(command);
 
 function wildcardReachesSecrets(command, segments) {
   const nested = segments.flatMap(({ words }) => {
+    if (words[commandStart(words)] === "eval") return [words.slice(commandStart(words) + 1).join(" ")];
     const at = words.findIndex((w) => SHELLS.has(w.split("/").pop()));
     const flag = at === -1 ? -1 : words.findIndex((w, i) => i > at && /^-[a-z]*c[a-z]*$/.test(w));
     return flag === -1 ? [] : [words[flag + 1] ?? ""];
   });
-  return [command, ...nested].some((text) => {
+  return [command, ...nested].some((text, depth) => {
     const plain = unquoted(text);
+    // The output of a nested shell can go anywhere, so names do not stay in it.
+    const contained = depth === 0 && namesStay(text);
     // Commands at even positions, the separators after them at odd ones.
     const parts = plain.split(/(&&|\|\||[;|\n()`])/);
     const head = (i) => parts[i]?.trim().split(/\s+/)[0];
     const travels = (i) => parts[i + 1] === "|" && (!TEXT_FILTERS.has(head(i + 2)) || travels(i + 2));
     return parts.some((part, i) => {
       if (i % 2 || !part.trim().split(/[\s<>]+/).some(globReachesSecrets)) return false;
-      return !NAMES_ONLY.has(head(i)) || /\$\(|`/.test(plain) || travels(i);
+      return !NAMES_ONLY.has(head(i)) || !contained || travels(i);
     });
   });
 }
 
 const GREPS = new Set(["grep", "egrep", "fgrep"]);
 const GREP_VALUE_SHORT = "efmABCdD";
-const matchesSecret = (glob) => SAMPLES.some((name) => globToRegExp(glob)?.test(name));
+const matchesAny = (globs, name) => globs.some((glob) => globToRegExp(glob)?.test(name));
+/** Whether a recursive grep opens a file, by its name. */
+const opens = (grep, name) => (grep.include.length ? matchesAny(grep.include, name) : !matchesAny(grep.exclude, name));
 
-/** Reads a grep call: is it recursive, does it print contents, which paths, does it leave env files out. */
+/** Reads a grep call: is it recursive, does it print contents, which paths, and which files it leaves out. */
 function readGrep(words) {
-  const out = { recursive: false, prints: true, skips: false, skipDirs: [], paths: [] };
-  const include = [];
+  const out = { recursive: false, prints: true, include: [], exclude: [], skipDirs: [], paths: [] };
   let pattern = false;
   for (let i = 1; i < words.length; i += 1) {
     const word = words[i];
@@ -157,8 +173,8 @@ function readGrep(words) {
       const value = () => inline ?? words[++i] ?? "";
       if (name === "--recursive" || name === "--dereference-recursive") out.recursive = true;
       else if (name === "--files-with-matches" || name === "--files-without-match" || name === "--quiet") out.prints = false;
-      else if (name === "--exclude") out.skips ||= matchesSecret(value());
-      else if (name === "--include") include.push(value());
+      else if (name === "--exclude") out.exclude.push(value());
+      else if (name === "--include") out.include.push(value());
       else if (name === "--exclude-dir") out.skipDirs.push(value());
       else if (name === "--regexp" || name === "--file") pattern = Boolean(value()) || true;
     } else if (word.startsWith("-") && word.length > 1) {
@@ -174,21 +190,34 @@ function readGrep(words) {
     } else out.paths.push(word);
   }
   if (!pattern) out.paths.shift();
-  if (include.length && !include.some(matchesSecret)) out.skips = true;
   return out;
 }
 
-/** Whether a folder holds a secret env file, by name, a few levels down. */
-function holdsSecret(dir, skipDirs, depth = 0) {
-  let entries;
+/** Folder entries, or none when it cannot be listed. */
+function entriesOf(dir) {
   try {
-    entries = readdirSync(dir, { withFileTypes: true });
+    return readdirSync(dir, { withFileTypes: true });
   } catch {
-    return false;
+    return [];
   }
-  if (entries.some((e) => !e.isDirectory() && isSecretEnvPath(e.name))) return true;
+}
+
+/** Whether a folder holds a secret env file that this grep opens, by name, a few levels down. */
+function holdsSecret(dir, grep, depth = 0) {
+  const entries = entriesOf(dir);
+  if (entries.some((e) => !e.isDirectory() && isSecretEnvPath(e.name) && opens(grep, e.name))) return true;
   if (depth >= MAX_WALK_DEPTH) return false;
-  return entries.some((e) => e.isDirectory() && !SKIP_DIRS.has(e.name) && !skipDirs.includes(e.name) && holdsSecret(join(dir, e.name), skipDirs, depth + 1));
+  return entries.some((e) => e.isDirectory() && !SKIP_DIRS.has(e.name) && !matchesAny(grep.skipDirs, e.name) && holdsSecret(join(dir, e.name), grep, depth + 1));
+}
+
+/** The paths a shell would expand a glob such as `apps/*` to; `**` counts as the whole folder before it. */
+function expandPath(path) {
+  if (!/[*?[{]/.test(path)) return [path];
+  return path.replace(/\*\*.*$/s, "").split("/").reduce((bases, part) => {
+    const pattern = /[*?[{]/.test(part) ? globToRegExp(part) : null;
+    if (!pattern) return bases.map((base) => `${base}${part}/`);
+    return bases.flatMap((base) => entriesOf(base).filter((e) => pattern.test(e.name) && (part[0] === "." || e.name[0] !== ".")).map((e) => `${base}${e.name}/`));
+  }, [""]);
 }
 
 function grepReachesSecrets(segments, cwd) {
@@ -196,12 +225,13 @@ function grepReachesSecrets(segments, cwd) {
   const at = (path) => resolve(dir, path.replace(/^~(?=\/|$)/, homedir()));
   for (const { words } of segments) {
     if (words[0] === "cd" && words[1]) dir = at(words[1]);
-    if (!GREPS.has(words[0]?.split("/").pop())) continue;
-    const grep = readGrep(words);
-    if (!grep.recursive || !grep.prints || grep.skips) continue;
+    const call = words.slice(commandStart(words));
+    if (!GREPS.has(baseName(call[0]))) continue;
+    const grep = readGrep(call);
+    if (!grep.recursive || !grep.prints) continue;
     const paths = grep.paths.filter((p) => !/^\d*[<>]/.test(p) && p !== "/dev/null");
     // A path from `$(…)` reads as "", and is unknown rather than the current folder.
-    if ((paths.length ? paths.filter(Boolean) : ["."]).some((p) => holdsSecret(at(p), grep.skipDirs))) return true;
+    if ((paths.length ? paths.filter(Boolean) : ["."]).flatMap((p) => expandPath(at(p))).some((p) => holdsSecret(p, grep))) return true;
   }
   return false;
 }

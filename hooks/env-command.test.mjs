@@ -27,22 +27,23 @@ const denied = (commands, cwd = "/") => commands.forEach((c) => assert.ok(secret
 const allowed = (commands, cwd = "/") => commands.forEach((c) => assert.equal(secretReach(c, cwd), null, `should allow: ${c}`));
 
 test("AC-KIT-032: a wildcard that can match a secret env file is denied", () => {
-  denied(["cat .e*", "cat .en?", "cat .??*", "cat .*", "head apps/web/.e*", "cat .[e]nv", "cat .{env,npmrc}", "cp .e* /tmp/x", 'bash -c "cat .e*"', 'echo "$(cat .e*)"', "ls .e* | xargs cat", "cat < .en?"]);
+  denied(["cat .e*", "cat .en?", "cat .??*", "cat .*", "head apps/web/.e*", "cat .[e]nv", "cat .{env,npmrc}", "cp .e* /tmp/x", 'bash -c "cat .e*"', 'echo "$(cat .e*)"', "ls .e* | xargs cat", "cat < .en?", "(ls .e*) | xargs cat", "bash -c 'ls .e*' | xargs cat", 'eval "cat .e*"', 'eval "ls .e*" | xargs cat', "echo \"it's\"; cat .e* 'x'", "# it's\ncat .e* 'x'"]);
 });
 
 test("AC-KIT-032: other wildcards, and patterns in quotes, are allowed", () => {
-  allowed(["cat *.ts", "ls .e*", "ls -d .*", "rm -rf .next/*", "cat .eslintrc*", "cat .github/*", "cat .env.example*", "grep -E '.*foo' a.ts", 'grep -oE "https://.*" a.md', "sed 's/.*//' a.txt", "jq '.[] | .name' a.json", 'jq ".[\\"env\\"]" a.json', "node -e 'a.match(/.*/)'", "git log --oneline -- src/*"]);
+  allowed(["cat *.ts", "ls .e*", "ls -d .*", "rm -rf .next/*", "cat .eslintrc*", "cat .github/*", "cat .env.example*", "grep -E '.*foo' a.ts", 'grep -oE "https://.*" a.md', "sed 's/.*//' a.txt", "jq '.[] | .name' a.json", 'jq ".[\\"env\\"]" a.json', "node -e 'a.match(/.*/)'", 'python3 -c "re.findall(r\'\\`\\`\\`(.*?)\\`\\`\\`\', t)"', "git log --oneline -- src/*"]);
 });
 
 test("AC-KIT-032: a recursive grep over a folder that holds a secret env file is denied", () => {
   const dir = folder("apps/web/.env.local", "src/a.ts", "docs/a.md");
   denied(["grep -rn TOKEN .", "grep -r TOKEN", "grep -R TOKEN apps", "grep --recursive TOKEN .", "grep -rnA 3 TOKEN .", "grep -r -e TOKEN .", "cd apps && grep -r TOKEN .", "grep -rn TOKEN . 2>/dev/null | head", `grep -r TOKEN ${dir}`], dir);
+  denied(["LC_ALL=C grep -rn TOKEN .", "if true; then grep -rn TOKEN .; fi", "grep -rn TOKEN apps/*", "grep -rn TOKEN *", "grep -rn TOKEN **/web", "grep -rn --exclude=.env TOKEN .", "grep -rn --include='.env*' TOKEN ."], dir);
   assert.equal(secretReach("grep -rn TOKEN .", dir), "grep");
 });
 
 test("AC-KIT-032: a recursive grep that cannot print one is allowed", () => {
   const dir = folder("apps/web/.env.local", "src/a.ts", "node_modules/x/.env");
-  allowed(["grep -rn TOKEN src", "grep -n TOKEN src/a.ts", "grep -rl TOKEN .", "grep -rn --include='*.ts' TOKEN .", "grep -rn --exclude='.env*' TOKEN .", "grep -rn --exclude-dir=web TOKEN .", "git grep TOKEN", "grep -rn TOKEN $(ls src)"], dir);
+  allowed(["grep -rn TOKEN src", "grep -n TOKEN src/a.ts", "grep -rl TOKEN .", "grep -rn --include='*.ts' TOKEN .", "grep -rn --exclude='.env*' TOKEN .", "grep -rn --exclude-dir=web TOKEN .", "git grep TOKEN", "grep -rn TOKEN $(ls src)", "grep -rn TOKEN src/*", "LC_ALL=C grep -rn --exclude='.env*' TOKEN .", "grep -rn --exclude=.env.local TOKEN ."], dir);
   allowed(["grep -rn TOKEN ."], folder("src/a.ts", ".env.example", "node_modules/x/.env"));
 });
 
@@ -83,6 +84,15 @@ test("AC-KIT-033: reading one, or writing into it, is still denied next to a har
     "git commit -F - <<'EOF'\nx\nEOF\ncat .env",
     "git commit -F - < .env",
     "cat $(ls .env*)",
+    "(ls .env*) | xargs cat",
+    "{ echo a; ls .env*; } 2>/dev/null | xargs cat",
+    "if true; then echo a; ls .env*; fi | xargs cat",
+    'while read -r f; do cat "$f"; done < <(ls .env*)',
+    'ls .env && cat "$_"',
+    "echo X=1 >& .env",
+    "echo X=1 >! .env",
+    "echo X=1 &>> .env",
+    'echo X=1 >"my dir/.env"',
     "F=.env; cat $F",
     "for f in .env; do cat $f; done",
     'cat .e""nv',
