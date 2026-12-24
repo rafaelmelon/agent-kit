@@ -181,6 +181,9 @@ agent-kit/
 │   ├── hooks.json          # Plugin hooks
 │   ├── block-env-access.mjs  # Hook entry: keeps agents away from .env
 │   ├── env-guard.mjs       # Guard logic (tested in env-guard.test.mjs)
+│   ├── env-command.mjs     # Reads shell commands for that guard (tested in env-command.test.mjs)
+│   ├── ask-remote-db.mjs   # Hook entry: asks before a remote database write
+│   ├── remote-db.mjs       # Finds those writes (tested in remote-db.test.mjs)
 │   ├── load-handoff.mjs    # Hook entry: starts each session from .agent/handoff.md
 │   ├── compact-handoff.mjs # Hook entry: keeps the handoff across compaction
 │   ├── handoff.mjs         # Handoff logic (tested in handoff.test.mjs)

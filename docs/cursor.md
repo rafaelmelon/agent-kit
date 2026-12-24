@@ -75,6 +75,9 @@ Cursor uses `.cursor/mcp.json` for project MCP servers. Keep tokens in your
 environment and reference them with placeholders such as
 `${env:SUPABASE_ACCESS_TOKEN}`.
 
+The Supabase server runs with `--read-only`. To let one project write, see
+[Remote databases](claude-code.md#remote-databases).
+
 Never put token values in `.cursor/mcp.json`.
 
 ## Maintenance
