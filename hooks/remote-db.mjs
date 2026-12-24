@@ -4,9 +4,11 @@
 // a script file, and a direct `psql`, are not seen.
 import { commandStart, expandSegments } from "./git-command.mjs";
 
-const VALUE_FLAGS = new Set(["--workdir", "--profile", "--network-id", "--output", "-o", "--output-format", "--log-level", "--dns-resolver", "--agent", "--db-url", "--project-ref", "--password", "-p", "--file", "-f", "--version", "--last", "--status"]);
+const VALUE_FLAGS = new Set(["--workdir", "--profile", "--network-id", "--output", "-o", "--output-format", "--log-level", "--dns-resolver", "--agent", "--db-url", "--project-ref", "--password", "-p", "--file", "-f", "--version", "--last", "--status", "--timestamp", "-t", "--remote-label"]);
 // Package runners, env loaders and wrappers that run the CLI named somewhere after them.
 const LAUNCHERS = new Set(["npx", "pnpx", "bunx", "npm", "pnpm", "yarn", "bun", "dotenv", "dotenvx", "doppler", "op", "infisical", "timeout", "nice", "caffeinate", "xargs"]);
+// These have no local form. `pull` also records the pulled migration remotely.
+const REMOTE_ONLY = new Set(["backups restore", "pull"]);
 // Remote unless told otherwise. CLI 3 made them local by default, but the hook cannot tell which version runs.
 const REMOTE_BY_DEFAULT = new Set(["db push", "db pull", "migration repair"]);
 // Local unless --linked, --remote, --project-ref or --db-url says otherwise.
@@ -31,11 +33,14 @@ function subcommand(args) {
     if (VALUE_FLAGS.has(args[i])) i += 1;
     else if (!args[i].startsWith("-")) words.push(args[i]);
   }
+  if (words[0] === "pull") return "pull";
+  if (words[0] === "migrations") words[0] = "migration"; // the CLI accepts both
   return words.join(" ");
 }
 
 /** Whether the call is aimed at a remote database. `--remote` (CLI 3) takes a project, a branch or a URL. */
 function isRemote(args, sub) {
+  if (REMOTE_ONLY.has(sub)) return true;
   const at = args.findIndex((a) => /^--db-url(?:=|$)/.test(a));
   if (at !== -1) return !LOCAL_URL.test(args[at].split(/=(.*)/s)[1] ?? args[at + 1] ?? "");
   const target = args.find((a) => /^--remote(?:=|$)/.test(a));
@@ -70,7 +75,7 @@ export function remoteWrite(command) {
   for (const { words } of expandSegments(command)) {
     for (const args of cliCalls(words)) {
       const sub = subcommand(args);
-      if (!REMOTE_BY_DEFAULT.has(sub) && !LOCAL_BY_DEFAULT.has(sub)) continue;
+      if (![REMOTE_ONLY, REMOTE_BY_DEFAULT, LOCAL_BY_DEFAULT].some((known) => known.has(sub))) continue;
       if (["--dry-run", "--help", "-h"].some((flag) => isOn(args, flag)) || !isRemote(args, sub)) continue;
       // `db pull --declarative` only writes local files; a plain pull also records the migration remotely.
       if (sub === "db pull" && isOn(args, "--declarative")) continue;

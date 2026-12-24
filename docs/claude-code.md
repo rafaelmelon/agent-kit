@@ -152,6 +152,8 @@ remote database (SPEC.md R9.7):
 - **`db push`, `db pull`, `migration repair`:** always, unless the call says
   `--local`. A pull also records the migration in the remote history. CLI 3 made
   them local by default, but the hook cannot tell which version runs.
+- **`backups restore`, `pull`:** always; they have no local form. `pull` records
+  the pulled migration in the remote history too.
 - **`db reset`, `db query`, `migration up`, `migration down`,
   `migration squash`, `seed buckets`:** when aimed at a remote with `--linked`,
   `--remote`, `--project-ref` or `--db-url`.
