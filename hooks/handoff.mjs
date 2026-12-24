@@ -7,6 +7,10 @@ import { join, resolve } from "node:path";
 
 export const HANDOFF = ".agent/handoff.md";
 export const MAX_LINES = 120;
+/** Budget for the file, in characters (SPEC R11.2). */
+export const MAX_CHARS = 8000;
+/** Claude Code caps a hook's context at 10,000 characters; over it, the session only gets a 2,000-character preview. */
+export const HOOK_LIMIT = 9900;
 
 /** Keeps .agent/ out of git in this clone only, through .git/info/exclude. */
 export function ensureExcluded(cwd) {
@@ -27,8 +31,31 @@ export function ensureExcluded(cwd) {
   return "added";
 }
 
-/** What the session is told when it starts. */
-export function handoffContext(cwd) {
+/** The `## <name>` section of the handoff, heading included, or "". */
+function section(text, name) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.trim() === `## ${name}`);
+  if (start === -1) return "";
+  const next = lines.findIndex((line, i) => i > start && line.startsWith("## "));
+  return lines.slice(start, next === -1 ? undefined : next).join("\n").trim();
+}
+
+const CUT = "\n[cut: read the file for the rest]";
+const cutTo = (text, room) => (text.length <= room ? text : `${text.slice(0, Math.max(0, room - CUT.length))}${CUT}`);
+
+/** What a session gets when the handoff does not fit: read the file, plus Next and Resume as far as they fit. */
+function shortContext(text, room) {
+  const head =
+    `The handoff from earlier sessions (${HANDOFF}, SPEC R11) is ${text.length} characters, too long to deliver here. ` +
+    `Read ${HANDOFF} in full before any other work, resume from it, then rewrite it as a snapshot of at most ${MAX_CHARS} characters. ` +
+    "Never copy it into issues, PRs or commits.";
+  const resume = cutTo(section(text, "Resume"), Math.floor(room / 4));
+  const next = cutTo(section(text, "Next"), room - head.length - resume.length - 4);
+  return [head, next, resume].filter(Boolean).join("\n\n");
+}
+
+/** What the session is told when it starts, within `limit` characters. */
+export function handoffContext(cwd, limit = HOOK_LIMIT) {
   const path = join(cwd, HANDOFF);
   if (!existsSync(path)) {
     return `No ${HANDOFF} in this project yet. Create it (SPEC R11) as soon as this session leaves work pending.`;
@@ -36,16 +63,17 @@ export function handoffContext(cwd) {
   const text = readFileSync(path, "utf8").trim();
   const lines = text.split("\n").length;
   const long = lines > MAX_LINES ? `\n\nIt is ${lines} lines, over ${MAX_LINES}: rewrite it down to the current state.` : "";
-  return `Handoff from earlier sessions (${HANDOFF}, SPEC R11). Resume from it, keep it current when a task closes or a decision is made, and never copy it into issues, PRs or commits.${long}\n\n${text}`;
+  const full = `Handoff from earlier sessions (${HANDOFF}, SPEC R11). Resume from it, keep it current when a task closes or a decision is made, and never copy it into issues, PRs or commits.${long}\n\n${text}`;
+  return full.length <= limit ? full : shortContext(text, limit);
 }
 
 export const AFTER_COMPACT = `This conversation was just compacted. Bring ${HANDOFF} up to date first, from the summary above, before any other work.`;
 
 /** What SessionStart hands over; after a compaction, updating the handoff comes first. */
 export function sessionContext(cwd, source) {
-  const context = handoffContext(cwd);
-  if (source !== "compact" || !existsSync(join(cwd, HANDOFF))) return context;
-  return `${AFTER_COMPACT}\n\n${context}`;
+  if (source !== "compact" || !existsSync(join(cwd, HANDOFF))) return handoffContext(cwd);
+  const first = `${AFTER_COMPACT}\n\n`;
+  return first + handoffContext(cwd, HOOK_LIMIT - first.length);
 }
 
 /** PreCompact stdout, which steers the compaction summary; empty without a handoff. */

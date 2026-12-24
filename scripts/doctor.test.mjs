@@ -124,3 +124,11 @@ test("AC-KIT-008: a folder that is a symlink to a project is listed", (t) => {
   assert.equal(rows.linked.agents, true);
   assert.equal(rows["a-file-link"], undefined, "a link to a file is not a project");
 });
+
+test("AC-KIT-029: doctor flags a handoff over the character budget, however few lines it has", (t) => {
+  const root = workspace(t);
+  writeFileSync(join(root, "ready", ".agent", "handoff.md"), "x".repeat(8000));
+  assert.deepEqual(rowsOf(root).ready.flags, []);
+  writeFileSync(join(root, "ready", ".agent", "handoff.md"), "x".repeat(8001));
+  assert.deepEqual(rowsOf(root).ready.flags, ["handoff 8001 characters (max 8000)"]);
+});

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AFTER_COMPACT, compactInstructions, ensureExcluded, handoffContext, MAX_LINES, sessionContext } from "./handoff.mjs";
+import { AFTER_COMPACT, compactInstructions, ensureExcluded, handoffContext, HOOK_LIMIT, MAX_LINES, sessionContext } from "./handoff.mjs";
 
 const HOOK = fileURLToPath(new URL("./load-handoff.mjs", import.meta.url));
 
@@ -105,4 +105,51 @@ test("startup and resume output stay exactly as before, and compaction without a
   const bare = repo();
   assert.equal(sessionStart({ cwd: bare, source: "compact" }), handoffContext(bare));
   assert.doesNotMatch(sessionStart({ cwd: bare, source: "compact" }), /just compacted/);
+});
+
+const CLAUDE_CODE_CAP = 10000;
+const longHandoff = (extra = "") =>
+  `# Handoff\n\n## State\n\n${"- one very long line ".repeat(3000)}\n\n## Next\n\n1. Ship the fix${extra}\n\n## Decisions\n\n- none\n\n## Resume\n\nOpen docs/SPEC.md\n`;
+
+test("AC-KIT-028: a handoff over the hook limit arrives as an order to read it, with Next and Resume", () => {
+  const dir = repo();
+  withHandoff(dir, longHandoff());
+  for (const source of ["startup", "resume", "compact"]) {
+    const context = sessionStart({ cwd: dir, source });
+    assert.ok(context.length < CLAUDE_CODE_CAP, `${source}: ${context.length}`);
+    assert.match(context, /Read \.agent\/handoff\.md in full before any other work/);
+    assert.match(context, /rewrite it as a snapshot of at most 8000 characters/);
+    assert.match(context, /1\. Ship the fix/);
+    assert.match(context, /Open docs\/SPEC\.md/);
+    assert.doesNotMatch(context, /one very long line/);
+  }
+  assert.match(sessionStart({ cwd: dir, source: "compact" }), /^This conversation was just compacted/);
+  assert.match(sessionStart({ cwd: dir, source: "startup" }), /^The handoff from earlier sessions .* too long/);
+});
+
+test("AC-KIT-028: a long Next is cut and says so, and Resume still arrives", () => {
+  const dir = repo();
+  withHandoff(dir, longHandoff(" and more".repeat(4000)));
+  const context = sessionStart({ cwd: dir, source: "compact" });
+  assert.ok(context.length < CLAUDE_CODE_CAP, String(context.length));
+  assert.match(context, /\[cut: read the file for the rest\]/);
+  assert.match(context, /Open docs\/SPEC\.md/);
+});
+
+test("AC-KIT-028: a long handoff without Next or Resume still orders the read", () => {
+  const dir = repo();
+  withHandoff(dir, "x".repeat(60000));
+  assert.match(handoffContext(dir), /Read \.agent\/handoff\.md in full/);
+  assert.ok(handoffContext(dir).length < 1000);
+});
+
+test("AC-KIT-028: the limit is exact: whole up to it, shortened one character later", () => {
+  const dir = repo();
+  withHandoff(dir, "x");
+  const frame = handoffContext(dir).length - 1;
+  withHandoff(dir, "x".repeat(HOOK_LIMIT - frame));
+  assert.equal(handoffContext(dir).length, HOOK_LIMIT);
+  assert.match(handoffContext(dir), /^Handoff from earlier sessions/);
+  withHandoff(dir, "x".repeat(HOOK_LIMIT - frame + 1));
+  assert.match(handoffContext(dir), /too long to deliver/);
 });

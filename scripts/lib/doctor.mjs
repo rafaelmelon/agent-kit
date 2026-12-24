@@ -1,10 +1,11 @@
 // kit doctor: how ready each project in a workspace folder is for the kit.
 // It only lists folders and checks whether files exist. The files it reads are
-// package.json (its scripts), .git/config (the origin URL) and
-// .claude-plugin/plugin.json (to recognise agent-kit itself); it never opens
-// secret files (SPEC.md R1.2). A project it cannot read is shown as such.
+// package.json (its scripts), .git/config (the origin URL),
+// .agent/handoff.md (only its length) and .claude-plugin/plugin.json (to
+// recognise agent-kit itself); it never opens secret files (SPEC.md R1.2). A project it cannot read is shown as such.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { MAX_CHARS } from "../../hooks/handoff.mjs";
 
 export const TIERS = ["check:fast", "check:task", "check:full"];
 export const CANONICAL_SPEC = "docs/SPEC.md";
@@ -84,6 +85,7 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
   };
   const handoff = join(dir, ".agent", "handoff.md");
   const handoffAge = attempt("handoff", () => (isFile(handoff) ? Math.floor((now - statSync(handoff).mtimeMs) / DAY) : null), null);
+  const handoffChars = attempt("handoff", () => (isFile(handoff) ? readFileSync(handoff, "utf8").trim().length : null), null);
   const workflows = join(dir, ".github", "workflows");
   const scripts = attempt("package.json", () => packageScripts(dir), null);
   const spec = attempt("spec", () => specLocation(dir), null);
@@ -93,6 +95,7 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
     claude: isFile(join(dir, "CLAUDE.md")),
     spec,
     handoffAge,
+    handoffChars,
     ci: attempt("CI", () => isDir(workflows) && readdirSync(workflows).some((f) => /\.ya?ml$/.test(f)), false),
     tiers: scripts ? TIERS.filter((t) => scripts[t]) : null,
     repo: null,
@@ -105,6 +108,7 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
   if ((spec === "SPEC.md" && !attempt("plugin.json", () => isAgentKit(dir), false)) || spec === "both") flags.push(`spec should be ${CANONICAL_SPEC}`);
   if (!spec) flags.push("no spec");
   if (handoffAge !== null && handoffAge > staleDays) flags.push(`handoff ${handoffAge} days old`);
+  if (handoffChars > MAX_CHARS) flags.push(`handoff ${handoffChars} characters (max ${MAX_CHARS})`);
   if (scripts && row.tiers.length < TIERS.length) flags.push(`missing ${TIERS.filter((t) => !row.tiers.includes(t)).join(", ")}`);
   return { ...row, flags };
 }

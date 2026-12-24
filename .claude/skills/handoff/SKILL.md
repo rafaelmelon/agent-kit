@@ -32,7 +32,8 @@ from it without this conversation (SPEC.md R11).
 3. While rewriting, list the options this session tried and dropped and make
    sure each has a "tried X, rejected because Y" line (SPEC.md R11.6). Ask the
    user if the reason is not clear from the conversation.
-4. Keep it under one screen (120 lines at most). Drop what is done and no longer
+4. Keep it under one screen: at most 120 lines and 8,000 characters (`wc -m`).
+   A longer file does not reach the next session whole. Drop what is done and no longer
    explains anything; keep decisions while they still constrain the work.
 5. Make sure `.agent/` is ignored by git (`git check-ignore .agent/handoff.md`);
    if not, add `.agent/` to `.git/info/exclude`, never to `.gitignore`.
