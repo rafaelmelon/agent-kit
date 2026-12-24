@@ -38,6 +38,20 @@ function dbUrl(args) {
   return args[at].includes("=") ? args[at].slice("--db-url=".length) : (args[at + 1] ?? "");
 }
 
+const WRITES = /\b(?:insert|update|delete|merge|truncate|drop|alter|create|grant|revoke|call|do|copy|set|refresh|reindex|vacuum|into)\b/i;
+
+/**
+ * Whether `db query` was given SQL in the command line that only reads. Text it
+ * cannot see (a file, a variable, `$(…)`) counts as a possible write. A select
+ * that calls a function with side effects is not recognised.
+ */
+function onlyReads(args) {
+  if (args.some((a) => /^(?:-f|--file)(?:=|$)/.test(a))) return false;
+  const words = args.filter((a, i) => !a.startsWith("-") && !VALUE_FLAGS.has(args[i - 1]));
+  const sql = words.slice(2).join(" ").replace(/'(?:[^']|'')*'/g, "''").replace(/"[^"]*"/g, '""').trim();
+  return /^(?:select|with|explain|show)\b/i.test(sql) && !WRITES.test(sql) && !/[$`]/.test(sql);
+}
+
 /** The first remote write in a command line, such as "supabase db push", or null. */
 export function remoteWrite(command) {
   for (const { words } of expandSegments(command)) {
@@ -48,6 +62,7 @@ export function remoteWrite(command) {
     if (["--dry-run", "--help", "-h"].some((flag) => isOn(args, flag))) continue;
     const url = dbUrl(args);
     const remote = url !== null ? !LOCAL_URL.test(url) : isOn(args, "--linked") || (REMOTE_BY_DEFAULT.has(sub) && !isOn(args, "--local"));
+    if (remote && sub === "db query" && onlyReads(args)) continue;
     if (remote) return `supabase ${sub}`;
   }
   return null;
