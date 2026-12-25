@@ -23,7 +23,8 @@ it pass, or report a bug that isn't there. agent-kit deals with that:
 This is what an agent gets when it skips a failing test and tries to commit:
 
 ```text
-pay.test.ts:2 [skipped-or-focused-test] Make the test pass instead of skipping it, and never commit a focused test.
+pay.test.ts:2 [skipped-or-focused-test]
+  Make the test pass instead of skipping it, and never commit a focused test.
 ```
 
 The kit is built with its own workflow. In
@@ -78,15 +79,14 @@ challenging a risky decision, Supabase and Vercel.
 ## How it works
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 25}}}%%
 flowchart LR
     I[GitHub issue] --> P["/plan-issue"]
-    P --> G1{{You approve the plan}}
-    G1 --> B["Build<br>branch, code, tests"]
-    B --> R["/review-pr<br>fresh session"]
-    R --> F["/fix-review"]
-    F --> G2{{You merge}}
+    P --> G1{{You approve}}
+    G1 --> B["Build and test"]
+    B --> R["/review-pr"]
+    R --> G2{{You merge}}
     G2 --> D["/deploy"]
-    D --> U["/update-spec"]
 ```
 
 A shortened session, with a made-up project:
