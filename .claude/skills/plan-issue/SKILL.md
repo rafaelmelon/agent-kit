@@ -19,7 +19,7 @@ Arguments: $ARGUMENTS (the text typed after `/plan-issue`; in a tool that does n
 
 ## Steps
 
-1. Fetch the GitHub Issue using the `github` skill:
+1. Fetch the GitHub Issue with the `gh` CLI:
    - Title, description, labels, comments, linked PRs
 
 2. Read the persistent spec for the relevant project (in the project repo):
@@ -31,13 +31,16 @@ Arguments: $ARGUMENTS (the text typed after `/plan-issue`; in a tool that does n
    - Files to create / modify / delete (with reasoning)
    - Key decisions and trade-offs
    - Testing strategy
-   - Acceptance criteria derived from the issue description
+   - Acceptance criteria derived from the issue description, each one observable
+   - Deferred work kept apart from out-of-scope work (`SPEC.md` R8.9)
+   - Open questions: ask them before planning when the issue is vague or
+     contradicts an earlier decision
 
 4. Present the plan to the user and wait for their confirmation. Nothing is
    posted and nothing is implemented before it.
 
 5. Once the user confirms, post the plan (with any changes they asked for) as a
-   comment on the GitHub Issue via the `github` skill.
+   comment on the GitHub Issue with `gh issue comment`.
 
 ## Output
 

@@ -1,6 +1,6 @@
 ---
 name: interview-me
-description: Turn a rough idea into a well-formed GitHub Issue by asking one question at a time, then hand it to the PM agent. Use when the user has an idea but no issue yet, or says they want to build something and has not said what done looks like.
+description: Turn a rough idea into a well-formed GitHub Issue by asking one question at a time, then hand it to /plan-issue. Use when the user has an idea but no issue yet, or says they want to build something and has not said what done looks like.
 ---
 
 # Interview me
@@ -29,8 +29,8 @@ Arguments: $ARGUMENTS (the idea, if the user typed it after `/interview-me`; oth
 
 1. Show the draft issue in full: title, Intent, Scope, Acceptance criteria, Deferred, Out of scope, Open questions.
 2. Ask the user to confirm or change it. Create nothing before that.
-3. On confirmation, create it with `gh issue create` (the `github` skill) in the project's repository, and give the issue's full URL (SPEC.md R10.3).
-4. Hand off: run the `pm-agent` on the new issue to check it for gaps, then the user runs `/plan-issue <number>`.
+3. On confirmation, create it with `gh issue create` in the project's repository, and give the issue's full URL (SPEC.md R10.3).
+4. Hand off: re-read the issue once for gaps (a criterion nobody could observe, a missing edge case, a contradiction with an earlier decision) and ask about them, then the user runs `/plan-issue <number>`.
 
 ## Never
 

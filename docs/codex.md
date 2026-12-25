@@ -57,8 +57,8 @@ Fix only the items the last review raised, propose follow-up issues for
 anything new, and show every reply before posting it.
 ```
 
-Role definitions (PM, Plan, Build, Validation, Review, Spec Divergence) live in
-`.claude/agents/*.md` and test guidance in `.claude/skills/test-rules/SKILL.md`.
+Role definitions (Plan, Build, Spec Divergence) live in `.claude/agents/*.md`, the
+review in `.claude/skills/review-pr/SKILL.md` and test guidance in `.claude/skills/test-rules/SKILL.md`.
 They are plain Markdown; read them directly.
 
 ## Keeping Codex Portable

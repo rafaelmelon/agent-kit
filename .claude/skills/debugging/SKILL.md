@@ -14,7 +14,7 @@ Use this when something does not work and the cause is not obvious. It makes SPE
 3. **Find the root cause.** Ask why until the answer is a line of code, a missing check, a wrong assumption or a bad value, not a symptom. State it in one sentence and name the evidence (a log line, a value, a failing assertion). If you cannot, go back to step 2.
 4. **Check the pattern.** Look for how the same thing is done correctly elsewhere in the repository, and align with it. One cause, one fix: do not refactor around it.
 5. **Write the regression test first.** The smallest test that fails because of the root cause (`test-rules` picks the layer). Run it on the unfixed code and watch it fail for the reason you stated. A test that passes before the fix proves nothing.
-6. **Fix.** The smallest change that removes the cause, within about four production files (R8.1). Run the test again, then the project's checks (`check:task`, then `check:fast`; SPEC.md R6.4).
+6. **Fix.** The smallest change that removes the cause, within about four production files (R8.1). Run the test again, then the project's related tests, type check and lint (SPEC.md R6.4).
 7. **Report.** The reproduction, the root cause, the fix and the test, in plain words. Offer any broader fix as a follow-up issue instead of widening this one.
 
 ## When the fix does not work

@@ -5,7 +5,7 @@ description: "Ship a merged commit to Vercel safely: pre-deploy checklist, a pre
 
 # /deploy
 
-The last step of the cycle, after review: idea → issue → plan → build → validate → review → **deploy** → spec sync. It uses the `vercel` skill for the commands.
+The last step of the cycle, after review: idea → issue → plan → build → review → **deploy** → spec sync. It uses the `vercel` skill for the commands.
 
 Arguments: $ARGUMENTS (optional: the project folder, or the production domain; otherwise the current project and its linked Vercel project)
 
@@ -15,7 +15,7 @@ This is not Claude Code's built-in `/ship` (which commits, pushes and opens a PR
 
 1. **Checklist.** Report each line as pass or fail, and stop at the first fail:
    - the working tree is clean and on the merged commit of the default branch (`git rev-parse HEAD`: note the SHA);
-   - the project's `check:full` (or type check, lint and tests) is green, and CI on that commit is green;
+   - the project's type check, lint and tests are green, and CI on that commit is green;
    - any pending database migration is named; applying it is a separate step that needs its own confirmation (SPEC.md R9.7);
    - the project is linked: `vercel whoami`, and the linked project is the one the user means.
 2. **Preview first.** If the project does not already build a preview for this commit, run `vercel`, then `vercel inspect <preview-url> --wait`. Report the preview URL and whether it answers. A failed build stops here: read `vercel inspect <url> --logs`, do not retry blindly.

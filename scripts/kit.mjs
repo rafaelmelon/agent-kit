@@ -62,7 +62,7 @@ if (options.command === "doctor") {
   if (options.apply) {
     const written = applyBootstrap(dir, plan, { gitInit: options.gitInit });
     console.log(written.length ? `\nwrote: ${written.join(", ")}` : "\nwrote nothing");
-  } else if (plan.files.length || Object.keys(plan.scripts).length || (plan.gitMissing && options.gitInit)) {
+  } else if (plan.files.length || (plan.gitMissing && options.gitInit)) {
     console.log("\ndry run: pass --apply to write");
   }
 } else if (options.command === "digest") {

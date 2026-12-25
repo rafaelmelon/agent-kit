@@ -15,10 +15,10 @@ It provides:
 
 - **Workflow commands**: reusable prompts for planning from a GitHub Issue,
   reviewing a PR, and syncing a project spec.
-- **Tooling skills**: operational notes for GitHub, Vercel, Supabase, browser
-  automation, and other external services.
-- **Agent roles**: reusable behavior templates for PM, Plan, Build, Review,
-  Spec Divergence, and Design to Code work.
+- **Tooling skills**: operational notes for Vercel and Supabase, and the test
+  rules.
+- **Agent roles**: reusable behavior templates for Plan, Build and Spec
+  Divergence work, and for reading production logs.
 - **Canonical rules**: conventions applied consistently across personal
   projects.
 - **Tool adapters**: native files for agents that support their own rule,

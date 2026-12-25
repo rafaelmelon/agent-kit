@@ -32,14 +32,14 @@ same workflow for agents that support native commands, rules, or skills.
 
 ## Standard development cycle
 
-The full cycle is: idea → issue → plan → build → validate → review → deploy →
-spec sync. Steps 1 and 6 below cover the new ends of it.
+The full cycle is: idea → issue → plan → build → review → deploy →
+spec sync. Steps 1 and 5 below cover the new ends of it.
 
 ### 1. Create a GitHub Issue
 
 If you only have a rough idea, run `/interview-me`: it asks one question at a
-time and drafts the issue, which it creates only after you confirm, then hands
-it to the PM role.
+time and drafts the issue, which it creates only after you confirm. `/plan-issue`
+takes it from there.
 
 In the project repo, create a GitHub Issue with:
 - A clear title
@@ -92,13 +92,7 @@ decision on auth, money, a migration or an irreversible step is built on, the
 before code relies on a Next.js, Supabase or Vercel API, `source-driven` checks
 it against the current official docs.
 
-### 4. Validate
-
-Run the Validation role (`validation-agent`) before opening the PR. It checks
-security, that every AC has a test at the right layer (`test-rules` skill),
-regression risk, performance, and migration safety.
-
-### 5. Open a PR and review
+### 4. Open a PR and review
 
 ```bash
 gh pr create --title "feat(movie): add watchlist" --body "Closes #42"
@@ -113,7 +107,9 @@ author's assumptions (`SPEC.md` R8.7):
 
 Each blocking finding comes with a test that fails on the PR head
 (`confirmed`), or a reason no test could show it (`plausible`). The reviewer
-runs those tests in a throwaway checkout and leaves nothing on the branch.
+runs those tests in a throwaway checkout and leaves nothing on the branch. The
+review also covers security, performance, migration safety and the mistakes
+AI-written code tends to make, such as swallowed errors.
 
 When the review asks for changes, close that round with:
 
@@ -124,7 +120,7 @@ When the review asks for changes, close that round with:
 `/fix-review` fixes only what the round raised. Anything new becomes a
 follow-up issue.
 
-### 6. Deploy
+### 5. Deploy
 
 After the PR is merged, `/deploy` takes the commit live: a checklist, a preview,
 and production only after you confirm the commit by name. It says "shipped"
@@ -133,7 +129,7 @@ commit cannot be read, it says so instead), and then runs the `prod-logs-check`
 agent on the logs written since the deploy. It is not Claude Code's own `/ship`,
 which commits, pushes and opens a PR.
 
-### 7. Update The Project Spec
+### 6. Update The Project Spec
 
 Use `/update-spec` when available. Otherwise ask the agent to run the
 `update-spec` workflow manually.
@@ -176,32 +172,29 @@ MCP server such as Concord) can sit alongside it.
 |-----------|---------|
 | Starting a new feature or fix | Create a GitHub Issue, then `/plan-issue` or the equivalent prompt |
 | About to implement | Confirm the plan first |
-| Implementation done, before the PR | `validation-agent` |
 | Reviewing someone's PR (or your own) | `/review-pr <number>` in a fresh session |
 | Review asked for changes | `/fix-review <number>` |
 | After merging a feature | `/update-spec` or the equivalent prompt |
 | A task closed, a decision was made, or the session is ending | `/handoff` (the agent also does it unasked) |
 | You have an idea but no issue yet | `/interview-me` |
 | A merged commit should go live | `/deploy` |
-| A project is missing the baseline (no `AGENTS.md`, spec or check tiers) | `/bootstrap-project` |
+| A project is missing the baseline (no `AGENTS.md`, `CLAUDE.md` or spec) | `/bootstrap-project` |
 
 ## When to use each skill
 
 | Need | Skill |
 |------|-------|
-| Read/create/comment on Issues or PRs | `github` |
 | Check deploy status or logs | `vercel` |
 | Find the cause of a bug and fix it once | `debugging` |
 | Check a high-stakes decision before building on it | `doubt-driven` |
 | Rely on a Next.js, Supabase or Vercel API | `source-driven` |
 | Query the database or run migrations | `supabase` |
-| Verify UI behavior end-to-end | `browser-automation` |
 | Decide which test a change needs | `test-rules` |
 
 ## Project readiness
 
 The workflows assume each project has git, an `AGENTS.md`, a spec at
-`docs/SPEC.md` (`SPEC.md` R2.6), a handoff, CI and the check tiers (R6.4).
+`docs/SPEC.md` (`SPEC.md` R2.6), a handoff and CI.
 See which projects lack what with one command over the workspace folder:
 
 ```bash
@@ -209,8 +202,8 @@ node <path-to-agent-kit>/scripts/kit.mjs doctor <workspace-folder>
 ```
 
 It prints one row per project (git, `AGENTS.md`, `CLAUDE.md`, spec, handoff
-age, CI, check tiers) and a `flags` column with what to fix. It only checks
-whether files exist and reads `package.json` scripts, the git remote, the length
+age, CI) and a `flags` column with what to fix. It only checks
+whether files exist and reads the git remote, the length
 of the handoff (flagged over 8,000 characters) and
 `.claude-plugin/plugin.json` (to recognise this toolkit); it never opens secret
 files. A project it cannot read shows as `unreadable` and does not stop the table. Add `--json` for scripts, `--stale-days N` to change when a
@@ -220,13 +213,8 @@ To fix one project, run `/bootstrap-project` in it. It shows a dry run, asks
 before `git init` or any write, creates only what is missing, and a second run
 changes nothing.
 
-The check tiers, placed by cost so agents check often without waiting:
-
-| Script | What it runs | When |
-|--------|--------------|------|
-| `check:fast` | type check and lint (seconds) | while editing |
-| `check:task` | tests related to the changed files (`vitest related`, `jest --findRelatedTests`) | before closing a task |
-| `check:full` | `check:fast`, all tests, build | in CI |
+Which checks to run is up to each project (`SPEC.md` R6.4): list its type check,
+lint and test commands in its `AGENTS.md`, so agents use those.
 
 ### Weekly portfolio digest
 

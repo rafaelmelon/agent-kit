@@ -1,11 +1,11 @@
 ---
 name: bootstrap-project
-description: Bring one project up to the kit's baseline (AGENTS.md, CLAUDE.md, docs/SPEC.md and the check:fast / check:task / check:full scripts), showing a dry run and asking before git init or any write. Safe to run twice.
+description: Bring one project up to the kit's baseline (AGENTS.md, CLAUDE.md and docs/SPEC.md), showing a dry run and asking before git init or any write. Safe to run twice.
 ---
 
 # /bootstrap-project
 
-Bring one project up to the kit's baseline, so the workflows (`/plan-issue`, `/update-spec`, the handoff, the check tiers) have what they need.
+Bring one project up to the kit's baseline, so the workflows (`/plan-issue`, `/update-spec`, the handoff) have what they need.
 
 Arguments: $ARGUMENTS (the text typed after `/bootstrap-project`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
@@ -32,27 +32,24 @@ node <kit>/scripts/kit.mjs doctor <workspace-folder>            # readiness of e
 1. Run the dry run and show its output to the user.
 2. If it says `nothing to do`, stop: the project is at the baseline.
 3. If the project is not a git repository, ask whether to run `git init`. Never run it without a yes.
-4. Ask the user to confirm the writes. Name each file and script it will add.
+4. Ask the user to confirm the writes. Name each file it will add.
 5. Run `--apply`, adding `--git-init` only when the user said yes in step 3.
 6. Report what was written, and every `note:` line, in plain words:
    - **A spec outside `docs/SPEC.md`:** it is reported, not moved (`SPEC.md` R2.6). Moving it is the user's call, in its own change.
-   - **A missing tier:** the project has no type check, lint or tests to build it from. Suggest adding the tool first.
-7. Suggest filling in the `AGENTS.md` and `docs/SPEC.md` skeletons, and committing on a branch (`SPEC.md` R3).
+7. Suggest filling in the `AGENTS.md` and `docs/SPEC.md` skeletons, including the project's own check commands, and committing on a branch (`SPEC.md` R3).
 
 ## What it creates
 
-Only what is missing. It never overwrites a file or an existing `check:*` script, and it never edits a tool's config.
+Only what is missing. It never overwrites a file, and it never edits `package.json` or a tool's config.
 
 | File | Content |
 |------|---------|
-| `AGENTS.md` | A skeleton: what the project is, where the spec lives, the check tiers |
+| `AGENTS.md` | A skeleton: what the project is, where the spec lives, which checks to run |
 | `CLAUDE.md` | `@AGENTS.md`, so Claude Code reads the same instructions |
 | `docs/SPEC.md` | A skeleton starting with `# <Project>` (`SPEC.md` R2.2), only when no spec exists |
-| `package.json` scripts | `check:fast`, `check:task`, `check:full`, built from the tools the project already has (`SPEC.md` R6.4) |
-| `scripts/check-task.mjs` | Runs `vitest related` or `jest --findRelatedTests` on the changed files; added only with a vitest or jest project |
 
 ## Never
 
 - Run `git init`, or write any file, without the user's confirmation.
 - Move, rename or rewrite an existing spec, `AGENTS.md` or config.
-- Open `.env` files (`SPEC.md` R1.2): the script only checks whether files exist and reads `package.json`.
+- Open `.env` files (`SPEC.md` R1.2): the script only checks whether files exist.

@@ -1,13 +1,12 @@
 // kit doctor: how ready each project in a workspace folder is for the kit.
 // It only lists folders and checks whether files exist. The files it reads are
-// package.json (its scripts), .git/config (the origin URL),
+// .git/config (the origin URL),
 // .agent/handoff.md (only its length) and .claude-plugin/plugin.json (to
 // recognise agent-kit itself); it never opens secret files (SPEC.md R1.2). A project it cannot read is shown as such.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { MAX_CHARS } from "../../hooks/handoff.mjs";
 
-export const TIERS = ["check:fast", "check:task", "check:full"];
 export const CANONICAL_SPEC = "docs/SPEC.md";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -26,17 +25,6 @@ const isDir = (path) => {
     return false;
   }
 };
-
-/** The scripts in a project's package.json, or null when there is none or it does not parse. */
-export function packageScripts(dir) {
-  const path = join(dir, "package.json");
-  if (!isFile(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, "utf8")).scripts ?? {};
-  } catch {
-    return null;
-  }
-}
 
 /** agent-kit itself: its root SPEC.md is the rule set, not a project spec (R2.6). */
 function isAgentKit(dir) {
@@ -87,7 +75,6 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
   const handoffAge = attempt("handoff", () => (isFile(handoff) ? Math.floor((now - statSync(handoff).mtimeMs) / DAY) : null), null);
   const handoffChars = attempt("handoff", () => (isFile(handoff) ? readFileSync(handoff, "utf8").trim().length : null), null);
   const workflows = join(dir, ".github", "workflows");
-  const scripts = attempt("package.json", () => packageScripts(dir), null);
   const spec = attempt("spec", () => specLocation(dir), null);
   const row = {
     git: existsSync(join(dir, ".git")),
@@ -97,7 +84,6 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
     handoffAge,
     handoffChars,
     ci: attempt("CI", () => isDir(workflows) && readdirSync(workflows).some((f) => /\.ya?ml$/.test(f)), false),
-    tiers: scripts ? TIERS.filter((t) => scripts[t]) : null,
     repo: null,
   };
   if (row.git) row.repo = attempt("git config", () => githubRepo(dir), null);
@@ -109,7 +95,6 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
   if (!spec) flags.push("no spec");
   if (handoffAge !== null && handoffAge > staleDays) flags.push(`handoff ${handoffAge} days old`);
   if (handoffChars > MAX_CHARS) flags.push(`handoff ${handoffChars} characters (max ${MAX_CHARS})`);
-  if (scripts && row.tiers.length < TIERS.length) flags.push(`missing ${TIERS.filter((t) => !row.tiers.includes(t)).join(", ")}`);
   return { ...row, flags };
 }
 
@@ -125,7 +110,7 @@ const mark = (value) => (value ? "yes" : "-");
 
 /** The rows as an aligned text table. */
 export function formatTable(rows) {
-  const header = ["project", "git", "AGENTS", "CLAUDE", "spec", "handoff", "CI", "checks", "flags"];
+  const header = ["project", "git", "AGENTS", "CLAUDE", "spec", "handoff", "CI", "flags"];
   const body = rows.map((r) => [
     r.name,
     mark(r.git),
@@ -134,7 +119,6 @@ export function formatTable(rows) {
     r.spec ?? "-",
     r.handoffAge === null ? "-" : `${r.handoffAge}d`,
     mark(r.ci),
-    r.tiers === null ? "n/a" : `${r.tiers.length}/${TIERS.length}`,
     r.flags.join("; ") || "ok",
   ]);
   const widths = header.map((h, i) => Math.max(h.length, ...body.map((row) => row[i].length)));
