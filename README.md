@@ -3,9 +3,9 @@
 [![CI](https://github.com/rafaelmelon/agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaelmelon/agent-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A Claude Code plugin that takes work from a GitHub issue to production, with
-checks that coding agents can't quietly skip. The workflows also run in Cursor
-and Codex.
+A Claude Code plugin that takes work from a GitHub issue to production, and
+catches the shortcuts coding agents take on the way. The workflows also run in
+Cursor and Codex.
 
 Agents write code quickly. They also skip a failing hook, relax a test to make
 it pass, or report a bug that isn't there. agent-kit deals with that:
@@ -15,8 +15,8 @@ it pass, or report a bug that isn't there. agent-kit deals with that:
 - **The quality bar doesn't drop quietly.** A commit guard blocks `--no-verify`,
   skipped tests, new lint or type suppressions and lower coverage thresholds.
   An exception needs a written reason.
-- **You make the decisions.** You approve the plan, risky migrations, every
-  merge and every production deploy.
+- **You make the decisions.** The workflows stop and ask you before they post a
+  plan, push code or deploy to production, and they never merge.
 - **The next session knows where you were.** A short handoff file keeps what is
   true, what comes next and what was already rejected.
 
@@ -126,14 +126,15 @@ network calls.
 | When a session starts | Loads `.agent/handoff.md`, and keeps `.agent/` out of git through `.git/info/exclude` |
 | Before a compaction | Tells the summary to keep what the handoff needs |
 
-**MCP servers.** They connect the agent to other tools. All three are optional,
-and the workflows run without them.
+**MCP servers.** They connect the agent to other tools. Claude Code starts all
+three when the plugin is enabled. The workflows run without them, so turn off the
+ones you don't use in `/mcp`.
 
-| Server | What it needs |
-|--------|---------------|
-| Supabase, read-only | `SUPABASE_ACCESS_TOKEN` in your shell environment |
-| Playwright | Nothing: it runs a local browser |
-| PostHog | A PostHog account |
+| Server | Where it runs | What it needs |
+|--------|---------------|---------------|
+| Supabase, read-only | On your machine, latest version from npm | `SUPABASE_ACCESS_TOKEN` in your shell environment |
+| Playwright | On your machine, latest version from npm | Nothing: it drives a local browser |
+| PostHog | On PostHog's servers | A PostHog account |
 
 **Context.** The agent and skill descriptions add about 1,400 tokens to each
 session, before any MCP tools. The commands use your normal Claude plan.
@@ -151,6 +152,8 @@ edit [SPEC.md](SPEC.md) to use your own rules.
 **It has limits:**
 
 - The hooks stop accidents, not a determined bypass. They are not a sandbox.
+- No hook stops a merge, a push or a production deploy. Asking you first is a
+  written instruction. To enforce it, protect your main branch on GitHub.
 - The commit guard reads JavaScript and TypeScript, and sees only the commits
   that Claude makes. To cover the rest, [run it in CI](docs/claude-code.md#commit-guard).
 - A review with proof still doesn't replace reading the pull request.
@@ -169,17 +172,27 @@ edit [SPEC.md](SPEC.md) to use your own rules.
 
 ## Update, pause or remove
 
-In a terminal:
+Run these in a terminal, then restart Claude Code. To update:
 
 ```bash
 claude plugin marketplace update rafaelmelon
 claude plugin update agent-kit@rafaelmelon
+```
+
+To pause it (`enable` brings it back):
+
+```bash
 claude plugin disable agent-kit@rafaelmelon
+```
+
+To remove it:
+
+```bash
 claude plugin uninstall agent-kit@rafaelmelon
 ```
 
-Restart Claude Code after any of them. To turn off only the commit guard in one
-project, add this to its `.claude/settings.json`:
+To turn off only the commit guard in one project, add this to its
+`.claude/settings.json`. Skipping git hooks with `--no-verify` stays blocked:
 
 ```json
 { "env": { "AGENT_KIT_GUARD": "off" } }

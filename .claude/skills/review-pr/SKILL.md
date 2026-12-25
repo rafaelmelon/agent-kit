@@ -27,7 +27,7 @@ Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does no
 3. **Check** the change against the checklist and the AI debt list.
 4. **Prove** every blocking finding as below. Drop the refuted ones.
 5. **Fact-check the report:** every `file:line` resolves at the PR head, every named function or flag exists, CI claims match `gh pr checks`, and the decision matches the findings.
-6. **Show it** to the user. Post it as a GitHub review only after they approve the text.
+6. **Show it** to the user. Post it as a GitHub review only after they approve the text. GitHub refuses "request changes" on the user's own PR: post it there with `gh pr review <n> --comment`.
 
 ## Review checklist
 
@@ -35,6 +35,8 @@ Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does no
 - [ ] Flows the change was not meant to alter still work; no assertion was removed or weakened
 - [ ] TypeScript strict, no unexplained `any`; no dead code
 - [ ] No secrets in code, comments or logs; `.env.example` lists new env vars
+- [ ] Personal data is not logged, or sent to the client, without need
+- [ ] New dependencies are maintained and have no known vulnerabilities (`npm audit`)
 - [ ] Input validated and errors handled at system boundaries; authorization on every new route and server action; no SQL injection, XSS or unsafe `dangerouslySetInnerHTML`
 - [ ] RLS with policies on every new table, `service_role` never in client code, migrations follow `SPEC.md` R9
 - [ ] Performance: no N+1 queries, no missing index for a new query, no unbounded loop, list or payload, no needless client bundle growth

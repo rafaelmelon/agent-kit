@@ -51,6 +51,7 @@ test("AC-KIT-023, AC-KIT-042: the review checks AI debt and performance, and rep
   }
   assert.match(debt, /`file:line`/);
   assert.match(section(skill, "## Review checklist"), /Performance: no N\+1 queries, no missing index/);
+  assert.match(section(skill, "## Review checklist"), /Personal data is not logged.*known vulnerabilities \(`npm audit`\)/s);
 });
 
 test("the rules agree in SPEC, the Cursor rule and test-rules", () => {
@@ -218,4 +219,13 @@ test("README.md counts the agents and skills that exist, and every command in it
   const commands = [...section(readme, "## Commands").matchAll(/\| `\/([\w-]+)/g)].map((m) => m[1]);
   assert.equal(commands.length, 7);
   assert.deepEqual(commands.filter((name) => !skills.includes(name)), []);
+});
+
+test("README.md says what no hook enforces, that MCP servers start on their own, and never mixes update and removal", () => {
+  const readme = read("README.md");
+  assert.match(readme, /No hook stops a merge, a push or a production deploy/);
+  assert.match(section(readme, "## What it adds to Claude Code"), /starts all\s+three when the plugin is enabled.*`\/mcp`/s);
+  const blocks = readme.match(/```bash\n[\s\S]*?```/g);
+  assert.equal(blocks.filter((b) => b.includes("plugin uninstall")).length, 1);
+  for (const block of blocks) assert.ok(!/plugin update/.test(block) || !/plugin (disable|uninstall)/.test(block), block);
 });

@@ -45,7 +45,8 @@ is expected: the file is there for sessions opened inside this repo.
 
 ## 2. Load the rules globally
 
-Clone this repository, for example into `~/Dev/agent-kit`:
+Clone this repository, for example into `~/Dev/agent-kit`. If your stack or
+conventions differ, clone your own fork and edit its `SPEC.md`:
 
 ```bash
 git clone https://github.com/rafaelmelon/agent-kit.git ~/Dev/agent-kit
@@ -62,8 +63,7 @@ Project instructions (the project's own AGENTS.md / CLAUDE.md) win when they
 are more specific.
 ```
 
-Pull the clone to update the rules. Edit your copy of `SPEC.md` first if your
-stack or conventions differ.
+Pull the clone to update the rules.
 
 ## 3. Optional: deny `.env` at the permission level
 
@@ -215,18 +215,33 @@ CI runs the same rules over a
 branch with `node scripts/guard.mjs --base origin/main`, which exits 1 when it
 finds anything.
 
-To run it on the pull requests of another project, add these steps to a GitHub
-Actions job that has Node.js 22:
+To run it on the pull requests of another project, save this there as
+`.github/workflows/agent-kit-guard.yml`. It is a job of its own, so your test
+runner never picks up the kit's tests:
 
 ```yaml
-- uses: actions/checkout@v4
-  with:
-    fetch-depth: 0
-- uses: actions/checkout@v4
-  with:
-    repository: rafaelmelon/agent-kit
-    path: .agent-kit
-- run: node .agent-kit/scripts/guard.mjs --base "origin/${{ github.base_ref }}"
+name: Commit guard
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: rafaelmelon/agent-kit
+          path: .agent-kit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .agent-kit/scripts/guard.mjs --base "origin/${{ github.base_ref }}"
 ```
 
 **It does not detect** assertions moved into helpers or made weaker,
