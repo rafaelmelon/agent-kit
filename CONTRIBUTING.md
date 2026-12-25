@@ -2,6 +2,20 @@
 
 This document covers conventions for working in this tooling repo itself. For project-specific conventions, see each project's own docs.
 
+## Where things go
+
+| What | Where |
+|------|-------|
+| Neutral rule | `SPEC.md` |
+| Neutral workflow | `docs/workflow.md` |
+| Workflow or skill | `.claude/skills/<name>/SKILL.md` (Claude Code and Cursor) |
+| Claude agent | `.claude/agents/<name>.md` and an entry in `.claude-plugin/plugin.json` |
+| Cursor rule | `.cursor/rules/<name>.mdc` |
+| Codex instruction | `AGENTS.md` or `docs/codex.md` |
+
+Keep adapter files thin: the workflow should make sense to an agent that only
+reads Markdown. `AGENTS.md` shows the full folder structure.
+
 ## Adding a new workflow
 
 Workflows (`/plan-issue`, `/review-pr`, ...) are skills, written once: Claude
@@ -12,7 +26,7 @@ fails on it.
 1. Update the neutral workflow in `docs/workflow.md` if behavior changes.
 2. Create or update `.claude/skills/<name>/SKILL.md`.
 3. Follow the format: title, usage, steps, output, next step.
-4. Reference the role it invokes: PM, Plan, Build, Validation, Review, or Spec Divergence.
+4. Reference the role it invokes: Plan, Build, Review, or Spec Divergence.
 5. Start it with `name`, `description` and, when it takes arguments,
    `argument-hint` frontmatter, and reference `$ARGUMENTS`.
 

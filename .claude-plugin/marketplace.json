@@ -1,6 +1,6 @@
 {
   "name": "rafaelmelon",
-  "description": "Rafael Melón's personal Claude Code plugins.",
+  "description": "Claude Code plugins by Rafael Melón.",
   "owner": {
     "name": "Rafael Melón",
     "url": "https://github.com/rafaelmelon"
@@ -9,7 +9,7 @@
     {
       "name": "agent-kit",
       "source": "./",
-      "description": "Personal AI workflow toolkit: commands, agents, skills and secret-protection hook."
+      "description": "From GitHub issue to production, with reviews proved by a failing test and a guard that stops agents skipping checks."
     }
   ]
 }
