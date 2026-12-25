@@ -5,7 +5,9 @@
 // these rules, update its pattern here in the same change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -16,37 +18,40 @@ const section = (text, heading) => {
   return next === -1 ? text.slice(start) : text.slice(start, start + heading.length + next);
 };
 
+const REVIEW = ".claude/skills/review-pr/SKILL.md";
+
 test("AC-KIT-021: review proves blocking findings with a failing test, labelled confirmed or plausible", () => {
-  const prove = section(read(".claude/agents/review-agent.md"), "## Prove before you report");
+  const prove = section(read(REVIEW), "## Prove before you report");
   assert.match(prove, /smallest test that fails/);
   assert.match(prove, /run it against the PR head/);
   assert.match(prove, /`confirmed`.*failing output/s);
   assert.match(prove, /`plausible`.*why/s);
   assert.match(prove, /Never call a finding `confirmed` without a failing run/);
   assert.match(prove, /`plausible` blocking finding .* still blocks approval/s);
-  assert.doesNotMatch(read(".claude/agents/review-agent.md"), /`verified`|`unverified`/);
+  assert.doesNotMatch(read(REVIEW), /`verified`|`unverified`/);
 });
 
 test("AC-KIT-022: review runs proof tests in a throwaway worktree and leaves no trace", () => {
-  const agent = read(".claude/agents/review-agent.md");
-  const prove = section(agent, "## Prove before you report");
+  const skill = read(REVIEW);
+  const prove = section(skill, "## Prove before you report");
   assert.match(prove, /git fetch origin pull\/<n>\/head/);
-  assert.match(prove, /a variable does not survive between calls/);
+  assert.match(prove, /variable does not survive between calls/);
   assert.match(prove, /git worktree add --detach <tmp> <pr-head-sha>/);
   assert.match(prove, /git worktree remove --force <tmp> && git worktree prune/);
   assert.match(prove, /must match the first listing/);
-  assert.match(section(agent, "## Constraints"), /Leave no trace: no commits, pushes or files on the PR branch/);
-  assert.match(read(".claude/skills/review-pr/SKILL.md"), /leaves no commits, pushes or files on the PR branch/);
+  assert.match(section(skill, "## Never"), /Leave a trace: no commits, pushes or files on the PR branch/);
+  assert.match(section(skill, "## Never"), /Proof tests live only in the throwaway worktree/);
 });
 
-test("AC-KIT-023: validation checks AI debt and reports it", () => {
-  const agent = read(".claude/agents/validation-agent.md");
-  const debt = section(agent, "### 6. AI debt");
+test("AC-KIT-023, AC-KIT-042: the review checks AI debt and performance, and reports it", () => {
+  const skill = read(REVIEW);
+  const debt = section(skill, "## AI debt");
   for (const item of [/empty `catch`/, /`useEffect`.*cleanup/s, /timeout, empty input/, /npm view <name> name/, /not run, never as passed/, /"done" with no evidence/]) {
     assert.match(debt, item);
   }
   assert.match(debt, /`file:line`/);
-  assert.match(agent, /^AI debt: +PASS \/ WARN \/ FAIL$/m);
+  assert.match(section(skill, "## Review checklist"), /Performance: no N\+1 queries, no missing index/);
+  assert.match(section(skill, "## Review checklist"), /Personal data is not logged.*known vulnerabilities \(`npm audit`\)/s);
 });
 
 test("the rules agree in SPEC, the Cursor rule and test-rules", () => {
@@ -62,12 +67,12 @@ test("AC-KIT-010: SPEC R2 names docs/SPEC.md as the one place for a project spec
   assert.match(read(".claude/skills/plan-issue/SKILL.md"), /`docs\/SPEC\.md` \(`SPEC\.md` R2\.6\)/);
 });
 
-test("AC-KIT-018: SPEC R6.4 points to the check tiers, and /bootstrap-project asks before writing", () => {
-  assert.match(read("SPEC.md"), /\| R6\.4 \| Run the project's check tiers: `check:fast`.*`check:task`.*`check:full` in CI/);
+test("AC-KIT-045: SPEC R6.4 asks for the checks a project already has, and /bootstrap-project asks before writing", () => {
+  assert.match(read("SPEC.md"), /\| R6\.4 \| Run the checks the project already has: type check and lint while editing, the tests related to the change/);
   const skill = read(".claude/skills/bootstrap-project/SKILL.md");
   assert.match(skill, /Never run it without a yes/);
   assert.match(skill, /Run `git init`, or write any file, without the user's confirmation/);
-  assert.match(read(".claude/agents/build-agent.md"), /`npm run check:task` and `npm run check:fast` \(SPEC\.md R6\.4\)/);
+  assert.match(read(".claude/agents/build-agent.md"), /the project's own type check, lint and the tests related to the change \(`SPEC\.md` R6\.4\)/);
 });
 
 test("AC-KIT-011: workflow.md shows the digest command and how to schedule it for free", () => {
@@ -144,13 +149,13 @@ test("AC-KIT-020: prod-logs-check is registered on haiku and reports its window,
 
 test("AC-KIT-014: workflow.md has the extended cycle and places every new skill and /deploy", () => {
   const doc = read("docs/workflow.md");
-  assert.match(doc, /idea → issue → plan → build → validate → review → deploy →\nspec sync/);
+  assert.match(doc, /idea → issue → plan → build → review → deploy →\nspec sync/);
   for (const name of ["debugging", "doubt-driven", "source-driven"]) assert.match(doc, new RegExp(`\\| \`${name}\` \\|`));
   assert.match(doc, /\| You have an idea but no issue yet \| `\/interview-me` \|/);
   assert.match(doc, /\| A merged commit should go live \| `\/deploy` \|/);
-  assert.match(doc, /### 6\. Deploy/);
-  assert.match(doc, /Steps 1 and 6 below cover the new ends of it\./);
-  assert.doesNotMatch(doc, /### 8\./, "the cycle has seven steps; the intro must not point past them");
+  assert.match(doc, /### 5\. Deploy/);
+  assert.match(doc, /Steps 1 and 5 below cover the new ends of it\./);
+  assert.doesNotMatch(doc, /### 7\./, "the cycle has six steps; the intro must not point past them");
   assert.doesNotMatch(read(".claude/skills/vercel/SKILL.md"), /vercel logs --follow\n/, "the removed --follow flag is not recommended");
   const cursor = read(".cursor/rules/10-workflow.mdc");
   assert.match(cursor, /- `\/interview-me`: turn an idea into a GitHub Issue/);
@@ -169,4 +174,58 @@ test("AC-KIT-034: the supabase skill says how CLI 2 and CLI 3 choose the databas
   const skill = read(".claude/skills/supabase/SKILL.md");
   assert.match(skill, /In CLI 3 every command is local by default: `--remote`/);
   assert.match(skill, /supabase db query --remote --read-only/);
+});
+
+// Trimmed pieces (issue #25). The names are built here so this file does not trip its own check.
+const REMOVED = [...["pm", "validation", "review", "design-to-code"].map((n) => `${n}-agent`), `browser-${"automation"}`, "skills/github", "`github` skill", "20-design", "check-task", ...["fast", "task", "full"].map((n) => `check:${n}`)];
+
+test("AC-KIT-040, AC-KIT-041, AC-KIT-045: nothing refers to a removed agent, skill or check tier", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).split("\n");
+  const texts = files.filter((f) => /\.(md|mdc|mjs|json|yml)$/.test(f) && !/\.test\.mjs$/.test(f));
+  assert.ok(texts.length > 40, "the file list is not empty");
+  const found = texts.flatMap((f) => {
+    let text = "";
+    try {
+      text = read(f);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error; // deleted but not staged yet
+    }
+    return REMOVED.filter((name) => text.includes(name)).map((name) => `${f}: ${name}`);
+  });
+  assert.deepEqual(found, []);
+  const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
+  assert.deepEqual(plugin.agents.map((a) => a.split("/").pop()), ["plan-agent.md", "build-agent.md", "spec-divergence-agent.md", "prod-logs-check.md"]);
+});
+
+test("AC-KIT-043: planning keeps what the PM role did", () => {
+  const plan = read(".claude/agents/plan-agent.md");
+  assert.match(plan, /each verifiable by running the app or a test, and ask about what is missing/);
+  assert.match(plan, /\*\*Deferred\*\* and \*\*Out of scope\*\*: kept as two separate lists/);
+  assert.match(plan, /Prior-decision clash.*stop and ask the user/);
+  assert.match(read(".claude/skills/plan-issue/SKILL.md"), /Open questions: ask them before planning/);
+  assert.match(read(".claude/skills/interview-me/SKILL.md"), /a contradiction with an earlier decision\) and ask about them/);
+});
+
+test("AC-KIT-044: test-rules keeps browser tests away from production", () => {
+  assert.match(read(".claude/skills/test-rules/SKILL.md"), /Browser tests never run against production/);
+});
+
+test("README.md counts the agents and skills that exist, and every command in its table is a skill", () => {
+  const readme = read("README.md");
+  const list = (path) => readdirSync(new URL(`../.claude/${path}`, import.meta.url)).filter((name) => !name.startsWith("."));
+  const skills = list("skills");
+  assert.match(readme, new RegExp(`There are ${list("agents").length} agents and ${skills.length} skills in total`));
+  const commands = [...section(readme, "## Commands").matchAll(/\| `\/([\w-]+)/g)].map((m) => m[1]);
+  assert.equal(commands.length, 7);
+  assert.deepEqual(commands.filter((name) => !skills.includes(name)), []);
+});
+
+test("README.md says what no hook enforces, that MCP servers start on their own, and never mixes update and removal", () => {
+  const readme = read("README.md");
+  assert.match(readme, /No hook stops a merge, a push or a production deploy/);
+  assert.match(section(readme, "## What it adds to Claude Code"), /starts all\s+three when the plugin is enabled.*`\/mcp`/s);
+  const blocks = readme.match(/```bash\n[\s\S]*?```/g);
+  assert.equal(blocks.filter((b) => b.includes("plugin uninstall")).length, 1);
+  for (const block of blocks) assert.ok(!/plugin update/.test(block) || !/plugin (disable|uninstall)/.test(block), block);
 });

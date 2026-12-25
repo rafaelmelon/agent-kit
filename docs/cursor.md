@@ -10,7 +10,6 @@ truth.
 |------|---------|
 | `.cursor/rules/00-core.mdc` | Always-on pointer to the neutral toolkit contract |
 | `.cursor/rules/10-workflow.mdc` | Agent-requested workflow guidance |
-| `.cursor/rules/20-design.mdc` | Design-to-code guidance |
 | `.cursor/rules/30-guardrails.mdc` | Always-on guardrails (SPEC R8–R10) |
 | `.claude/skills/*/SKILL.md` | Workflows and tooling skills, shared with Claude Code |
 | `.cursor/mcp.json` | Cursor MCP server config |
@@ -58,9 +57,9 @@ for name in plan-issue review-pr fix-review update-spec handoff bootstrap-projec
 done
 ```
 
-The tooling skills (`github`, `vercel`, `supabase`, `test-rules`,
-`browser-automation`) point at files inside this repo, so use them from a
-workspace that includes it rather than linking them globally.
+The tooling skills (`vercel`, `supabase`, `test-rules`) point at files inside
+this repo, so use them from a workspace that includes it rather than linking
+them globally.
 
 Link into `~/.cursor/skills/`, not `~/.claude/skills/`: Claude Code already gets
 them from the plugin and would list each one twice.

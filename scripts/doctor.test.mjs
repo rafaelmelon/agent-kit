@@ -26,7 +26,7 @@ function workspace(t) {
   write("ready/docs/SPEC.md", "# Ready\n");
   write("ready/.agent/handoff.md", "# Handoff\n");
   write("ready/.github/workflows/ci.yml", "on: push\n");
-  write("ready/package.json", JSON.stringify({ scripts: { "check:fast": "x", "check:task": "x", "check:full": "x" } }));
+  write("ready/package.json", JSON.stringify({ scripts: { test: "x" } }));
   write(`ready/${SECRET_FILE}`, `TOKEN=${SECRET}\n`);
   chmodSync(join(root, "ready", SECRET_FILE), 0o000);
   execFileSync("git", ["init", "-q"], { cwd: join(root, "ready") });
@@ -52,16 +52,16 @@ test("AC-KIT-008: doctor lists every visible subfolder with the readiness column
   assert.deepEqual(Object.keys(rows), ["bare", "old", "ready", "worktree"]);
   const { ready } = rows;
   assert.deepEqual(
-    [ready.git, ready.agents, ready.claude, ready.spec, ready.handoffAge, ready.ci, ready.tiers.length, ready.repo],
-    [true, true, true, "docs/SPEC.md", 0, true, 3, "someone/ready"],
+    [ready.git, ready.agents, ready.claude, ready.spec, ready.handoffAge, ready.ci, ready.repo],
+    [true, true, true, "docs/SPEC.md", 0, true, "someone/ready"],
   );
   assert.deepEqual(ready.flags, []);
-  assert.deepEqual([rows.bare.git, rows.bare.spec, rows.bare.tiers], [false, null, null]);
+  assert.deepEqual([rows.bare.git, rows.bare.spec], [false, null]);
   assert.equal(rows.worktree.git, true, "a .git file (worktree) counts as git");
   assert.ok(rows.old.flags.includes("handoff 30 days old"));
   const table = doctor(root);
   assert.equal(table.status, 0);
-  assert.match(table.stdout, /^project\s+git\s+AGENTS\s+CLAUDE\s+spec\s+handoff\s+CI\s+checks\s+flags/);
+  assert.match(table.stdout, /^project\s+git\s+AGENTS\s+CLAUDE\s+spec\s+handoff\s+CI\s+flags/);
 });
 
 test("AC-KIT-008: doctor never opens secret files", (t) => {
@@ -81,10 +81,8 @@ test("AC-KIT-010: doctor flags a spec outside docs/SPEC.md, except agent-kit's o
   assert.ok(!rows.kit.flags.includes("spec should be docs/SPEC.md"));
 });
 
-test("AC-KIT-018: doctor shows which projects lack the check tiers", (t) => {
-  const root = workspace(t);
-  assert.ok(rowsOf(root).old.flags.includes("missing check:fast, check:task, check:full"));
-  assert.match(doctor(root).stdout, /\nold .* 0\/3 /);
+test("AC-KIT-045: doctor does not ask a project for check scripts", (t) => {
+  assert.deepEqual(rowsOf(workspace(t)).old.flags, ["no git", "no AGENTS.md", "spec should be docs/SPEC.md", "handoff 30 days old"]);
 });
 
 test("doctor exits 2 with usage when the folder is missing or unreadable", () => {

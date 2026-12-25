@@ -6,7 +6,7 @@ argument-hint: <pr-number> [owner/repo]
 
 # /review-pr
 
-Review a pull request against the project spec and acceptance criteria.
+Review a pull request against its acceptance criteria, the project spec and `SPEC.md`. Flag real issues, not style preferences.
 
 Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does not fill it in, read them from the message that invoked this skill)
 
@@ -19,42 +19,72 @@ Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does no
 
 ## Steps
 
-0. **Independence check.** If this conversation planned or wrote the change, stop and recommend running the review in a fresh session. Continue only if the user insists, and mark the review "not independent".
-
-1. Fetch the PR using the `github` skill:
-   - Title, description, diff, linked issues, comments, CI status (`gh pr checks`)
-
-2. Read the project spec if it exists (`docs/`, `SPEC.md`).
-
-3. Fetch the linked GitHub Issue (if referenced in the PR) to get the original ACs.
-
-4. Choose the depth from the diff size and state it in the report:
-   - **Lean** (≤ ~150 changed lines): one inline pass with the review checklist.
-   - **Deep** (larger, or touching auth, payments, migrations or RLS): delegate to the **Review Agent**, plus a second pass focused on failure paths and security.
-
-5. Invoke the **Review Agent** to assess:
-   - Does the implementation match the acceptance criteria?
-   - Does each AC have a test at a layer that can observe it (`test-rules` skill)?
-   - Are there spec violations (see `SPEC.md`)?
-   - Code quality issues: type safety, error handling at system boundaries, security
-   - Any undocumented decisions or architectural changes
-
-6. **Prove** every blocking finding (Review Agent, "Prove before you report"): try to refute it, then show it with a test that fails on the PR head, run in a throwaway worktree outside the repository and removed afterwards. Label each `confirmed` (with the test and its failing output) or `plausible` (with why no test could show it). Drop refuted findings, and report how many were confirmed, plausible and dropped. The review leaves no commits, pushes or files on the PR branch.
-
-7. **Fact-check the report** before showing it: every `file:line` resolves, every named function or flag exists, CI claims match `gh pr checks`, and the decision matches the findings.
-
-8. Show the review to the user. Post it as a GitHub PR review only after the user approves the text.
+0. **Independence check.** If this conversation planned, wrote or already reviewed the change, stop and recommend a fresh session. Continue only if the user insists, and mark the review "not independent".
+1. **Read** the PR with the `gh` CLI (title, description, diff, comments, `gh pr checks`), its linked issue for the ACs, and the project spec if it exists.
+2. **Choose the depth** from the diff size and state it in the report:
+   - **Lean** (≤ ~150 changed lines): one pass with the checklist.
+   - **Deep** (larger, or touching auth, payments, migrations or RLS): the same pass, then a second one only for failure paths and security.
+3. **Check** the change against the checklist and the AI debt list.
+4. **Prove** every blocking finding as below. Drop the refuted ones.
+5. **Fact-check the report:** every `file:line` resolves at the PR head, every named function or flag exists, CI claims match `gh pr checks`, and the decision matches the findings.
+6. **Show it** to the user. Post it as a GitHub review only after they approve the text. GitHub refuses "request changes" on the user's own PR: post it there with `gh pr review <n> --comment`.
 
 ## Review checklist
 
-- [ ] ACs from the linked issue are all met, each with a test
-- [ ] TypeScript strict mode — no unexplained `any`
-- [ ] No secrets or credentials in code or comments
-- [ ] `.env.example` updated if new env vars were added
-- [ ] RLS on every new table; migrations follow `SPEC.md` R9
-- [ ] Spec updated (or `/update-spec` is next step)
-- [ ] Branch naming follows `SPEC.md` R3.1
-- [ ] Commit messages follow Conventional Commits (`SPEC.md` R3.2)
+- [ ] Every AC is met, and has a test at a layer that can observe it (`test-rules` skill) and that would fail if the behavior regressed
+- [ ] Flows the change was not meant to alter still work; no assertion was removed or weakened
+- [ ] TypeScript strict, no unexplained `any`; no dead code
+- [ ] No secrets in code, comments or logs; `.env.example` lists new env vars
+- [ ] Personal data is not logged, or sent to the client, without need
+- [ ] New dependencies are maintained and have no known vulnerabilities (`npm audit`)
+- [ ] Input validated and errors handled at system boundaries; authorization on every new route and server action; no SQL injection, XSS or unsafe `dangerouslySetInnerHTML`
+- [ ] RLS with policies on every new table, `service_role` never in client code, migrations follow `SPEC.md` R9
+- [ ] Performance: no N+1 queries, no missing index for a new query, no unbounded loop, list or payload, no needless client bundle growth
+- [ ] Branch and commits follow `SPEC.md` R3; the spec is updated, or `/update-spec` is the next step
+
+## AI debt
+
+Mistakes AI-written code makes and human-written code rarely does. Report each with `file:line`:
+
+- Errors swallowed or caught too broadly: an empty `catch`, a `catch` that only logs, a catch-all around a whole function
+- Resources never cleaned up: listeners, timers, subscriptions, connections; a React `useEffect` that subscribes or starts a timer without returning a cleanup
+- Failure modes with no handling: timeout, empty input, `null` / `undefined`, concurrent or repeated calls
+- Dependencies that do not exist or do not match the code: check each added package with `npm view <name> name`. Offline, report this check as not run, never as passed
+- Claims of "done" with no evidence of a run
+
+## Prove before you report
+
+1. **Try to refute it.** Write down what would make the finding wrong, read the code that decides it, and keep it only if it survives.
+2. **Absence claims need two searches.** "No test for X" must survive a second search with different terms.
+3. **Presence of a guard needs proof.** Show where that guard's input is written on that path, not only where it is called.
+4. **Asymmetry findings are always verified.** "Path A has the check and path B does not" flips with one more read more often than any other claim.
+5. **Prove it with a failing test.** Write the smallest test that fails because of the finding, at the layer `test-rules` picks, and run it against the PR head in a throwaway checkout outside the repository. A shell variable does not survive between calls: write the literal temporary path in each one.
+
+   ```bash
+   git worktree list                        # note it: it must look the same at the end
+   git fetch origin pull/<n>/head           # the PR head may not be local
+   mktemp -d                                # prints <tmp>
+   git worktree add --detach <tmp> <pr-head-sha>
+   # write the test under <tmp>, run it there with the project's runner
+   git worktree remove --force <tmp> && git worktree prune
+   git worktree list                        # must match the first listing
+   ```
+
+   Install dependencies there only if the test needs them, and only from the lockfile.
+6. **Label it.** `confirmed`: the test fails on the PR head for the stated reason; quote the test and its failing output. `plausible`: no test could show it (a race, production-only config); say why. Never call a finding `confirmed` without a failing run. A `plausible` blocking finding is still reported, and it still blocks approval.
+
+## Report
+
+1. **Decision:** Approved or Changes Requested. Never approve with an unmet AC.
+2. **Blocking:** each with `file:line`, its label and its proof. Say how many were confirmed, plausible and dropped.
+3. **Not blocking:** suggestions.
+4. **Missing:** ACs not met or not tested.
+5. **Evidence gaps:** what you could not check, and why.
+
+## Never
+
+- Merge, approve on GitHub, or resolve someone else's thread.
+- Leave a trace: no commits, pushes or files on the PR branch or in the user's checkout. Proof tests live only in the throwaway worktree.
 
 ## Next step
 

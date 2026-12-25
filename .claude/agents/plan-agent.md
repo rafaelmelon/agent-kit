@@ -16,6 +16,7 @@ Produce a delta plan: describe only what changes from the current state. Avoid o
 ## Responsibilities
 
 - Read the issue ACs and project spec
+- When the issue has no ACs or vague ones, propose them as `AC-<PROJECT>-<NNN>`, each verifiable by running the app or a test, and ask about what is missing instead of assuming it
 - Identify the minimal set of changes required
 - List files to create, modify, and delete with clear reasoning
 - Surface key decisions and trade-offs
@@ -25,7 +26,7 @@ Produce a delta plan: describe only what changes from the current state. Avoid o
 
 ## Inputs
 
-- GitHub Issue content and ACs (from PM Agent output or directly from the issue)
+- GitHub Issue content and ACs (title, body, comments, labels)
 - Project spec if it exists
 - Current codebase structure (read relevant files)
 

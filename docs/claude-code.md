@@ -13,7 +13,7 @@ an agent is told to read it.
 
 ## Requirements
 
-- Node.js on `PATH` (the secret-protection hook runs with `node`)
+- Node.js 22 or later on `PATH` (the hooks run with `node`)
 - `gh` authenticated (`gh auth status`)
 - Optional: `supabase` and `vercel` CLIs for those skills
 
@@ -45,7 +45,14 @@ is expected: the file is there for sessions opened inside this repo.
 
 ## 2. Load the rules globally
 
-Create or edit `~/.claude/CLAUDE.md`:
+Clone this repository, for example into `~/Dev/agent-kit`. If your stack or
+conventions differ, clone your own fork and edit its `SPEC.md`:
+
+```bash
+git clone https://github.com/rafaelmelon/agent-kit.git ~/Dev/agent-kit
+```
+
+Then create or edit `~/.claude/CLAUDE.md`:
 
 ```markdown
 # Personal defaults
@@ -56,7 +63,7 @@ Project instructions (the project's own AGENTS.md / CLAUDE.md) win when they
 are more specific.
 ```
 
-Keep the clone at `~/Dev/agent-kit` and pull it to update the rules.
+Pull the clone to update the rules.
 
 ## 3. Optional: deny `.env` at the permission level
 
@@ -83,8 +90,8 @@ read templates through the hook-approved paths instead.
 | Workflow skill | `/fix-review <n>` | Close one review round |
 | Workflow skill | `/update-spec` | Sync the project spec after a feature |
 | Workflow skill | `/handoff` | Rewrite the project's session handoff (SPEC R11) |
-| Agent | `pm-agent`, `plan-agent`, `build-agent`, `validation-agent`, `review-agent`, `spec-divergence-agent`, `design-to-code-agent` | Workflow roles |
-| Tooling skill | `github`, `vercel`, `supabase`, `browser-automation`, `test-rules` | Tooling and test guidance |
+| Agent | `plan-agent`, `build-agent`, `spec-divergence-agent`, `prod-logs-check` | Workflow roles |
+| Tooling skill | `vercel`, `supabase`, `test-rules` | Tooling and test guidance |
 | Hook | `block-env-access` | Denies reads, edits and shell commands that touch `.env` files (see [Secret files](#secret-files)) |
 | Hook | `ask-remote-db` | Asks you before a Supabase CLI command that can write to a remote database (see [Remote databases](#remote-databases)) |
 | Hook | `load-handoff` | At session start, hands the session `.agent/handoff.md` (over about 9,900 characters, an order to read it plus its Next and Resume) and keeps `.agent/` out of git (SPEC R11). After a compaction, it first asks the session to bring the handoff up to date |
@@ -102,17 +109,14 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 |-------|------|-----|
 | `plan-agent` | `inherit` | Architecture judgement; a weak plan costs more downstream than the tokens saved |
 | `build-agent` | `inherit` | Writes production code; the most expensive role to get wrong |
-| `review-agent` | `inherit` | Must find non-obvious defects and prove each blocking finding with a failing test (R8.7) |
-| `pm-agent` | `sonnet` | Proposes criteria and questions that the user reviews |
-| `validation-agent` | `sonnet` | Fixed checklist, report only |
 | `spec-divergence-agent` | `sonnet` | Read-only code-vs-spec diff; drafts need user approval |
-| `design-to-code-agent` | `sonnet` | Constrained mapping to existing primitives; first to move to `inherit` if its output disappoints |
 | `prod-logs-check` | `haiku` | Reads production log lines and counts them; it never changes anything and runs only after a deploy |
 
 Only `prod-logs-check` uses `haiku`, on purpose: it reads and counts log lines,
 and every other role produces a judgement the user acts on. To change a tier,
 edit the agent's frontmatter and bump the plugin version. A cheaper session
-also downgrades the `inherit` roles.
+also downgrades the `inherit` roles. `/review-pr` is a skill, so it runs on the
+session's own model.
 
 Workflow skills run when you type `/<name>`, and the model may also start one
 when your request matches its description (Cursor does the same). So every
@@ -120,7 +124,7 @@ workflow shows its result and waits for your confirmation before it posts,
 commits or pushes anything.
 
 Plugin components are namespaced: when a name clashes, use
-`/agent-kit:review-pr` or the agent `agent-kit:review-agent`.
+`/agent-kit:review-pr` or the agent `agent-kit:plan-agent`.
 
 Inside this repo the same skills also load as project files, so you may see
 each one twice. Either is fine.
@@ -210,6 +214,35 @@ a temporary copy of the index with those steps replayed. Stray untracked or unst
 CI runs the same rules over a
 branch with `node scripts/guard.mjs --base origin/main`, which exits 1 when it
 finds anything.
+
+To run it on the pull requests of another project, save this there as
+`.github/workflows/agent-kit-guard.yml`. It is a job of its own, so your test
+runner never picks up the kit's tests:
+
+```yaml
+name: Commit guard
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: rafaelmelon/agent-kit
+          path: .agent-kit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .agent-kit/scripts/guard.mjs --base "origin/${{ github.base_ref }}"
+```
 
 **It does not detect** assertions moved into helpers or made weaker,
 thresholds held in variables, environment variables or CLI flags, new coverage

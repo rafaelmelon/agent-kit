@@ -33,6 +33,8 @@ Use these rules when you decide which test a change needs, write a test, or judg
 16. **Tag tests with the criterion they prove** (`AC-<PROJECT>-<NNN>` in the test name), so coverage can be read from the tests themselves.
 17. **A review finding is proven the same way.** A reviewer's proof test follows these layer rules, fails on the PR head for the stated reason, and is never committed by the reviewer: it runs in a throwaway checkout and the author keeps it, or not, in the fix.
 
+18. **Browser tests never run against production.** Point them at the local dev server or a preview deployment, and select elements by role, label or `data-testid`, not by CSS class.
+
 ## Typical stack mapping
 
 | Behavior | Layer | Tool |

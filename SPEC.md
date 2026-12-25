@@ -64,9 +64,9 @@ more specific instruction.
 | R6.1 | Never read `.env` files. Read `.env.example` only. |
 | R6.2 | Never commit secrets or credentials. |
 | R6.3 | Before implementing, confirm the plan is aligned with the GitHub Issue. |
-| R6.4 | Run the project's check tiers: `check:fast` (types and lint) while editing, `check:task` (tests related to the change) before closing a task, `check:full` in CI. A project without them runs type check (`tsc --noEmit`), lint and tests (if they exist); `/bootstrap-project` adds them. |
+| R6.4 | Run the checks the project already has: type check and lint while editing, the tests related to the change before closing a task, everything in CI. Use the project's own commands (`AGENTS.md`, `package.json` scripts); without a type check script, run `tsc --noEmit`. |
 | R6.5 | Flag spec drift: if code diverges from the project spec, report it and propose an update. |
-| R6.6 | Use the appropriate role for each workflow step: PM, Plan, Build, Validation, Review, or Spec Divergence. |
+| R6.6 | Use the appropriate role for each workflow step: Plan, Build, Review, or Spec Divergence. |
 | R6.7 | Prefer provider-neutral instructions first (`AGENTS.md`, `SPEC.md`, `docs/`). Tool-specific adapters must not become the only source of truth. |
 | R6.8 | Keep Cursor, Codex, and Claude compatibility in sync when adding or changing core workflows. |
 
