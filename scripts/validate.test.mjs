@@ -134,6 +134,24 @@ test("AC-KIT-035: values that YAML reads as written are accepted", () => {
   }
 });
 
+test("AC-KIT-039: escapes YAML defines pass inside double quotes, and any other backslash is reported", () => {
+  for (const value of ['"line\\nbreak"', '"tab\\t"', '"\\u00e9 \\x41 \\U0001F600"', "'matches \\d digits'", '"a \\\\d b"', '"a \\/ b \\" c"', '"nul \\0 bell \\a"', 'matches \\d digits']) {
+    assert.equal(yamlProblem(value), null, value);
+  }
+  for (const value of ['"matches \\d digits"', '"a \\\\\\d b"', '"\\s+"', '"path\\x4"', '"\\u12"', '"bad \\q"']) {
+    assert.match(yamlProblem(value), /escape/, value);
+  }
+});
+
+test("AC-KIT-039: validate fails on an invalid escape in a double-quoted frontmatter value, and accepts it in single quotes", () => {
+  const bad = validate(tree({ ".claude/skills/s/SKILL.md": SKILL.replace("Does s.", String.raw`"Does \d digits."`) }));
+  assert.equal(bad.code, 1, bad.out);
+  assert.match(bad.out, /\[R7\.7\] `description` has an escape that YAML does not define inside double quotes/);
+  assert.match(bad.out, /Fix: put the value in single quotes, or double each backslash/);
+  const good = validate(tree({ ".claude/skills/s/SKILL.md": SKILL.replace("Does s.", String.raw`'Does \d digits.'`) }));
+  assert.equal(good.code, 0, good.out);
+});
+
 test("AC-KIT-035: values that YAML rejects or cuts are reported", () => {
   for (const value of ['"Say "hi" now"', "'it's'", '"ends in a backslash\\"', "[a] [b]", "[|]", "[a", "{a} b", "- foo", "? foo", "a: b", "a #b", "#b", "@a", "`a`"]) {
     assert.ok(yamlProblem(value), value);

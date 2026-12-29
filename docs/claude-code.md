@@ -135,17 +135,23 @@ The hook judges each command in a Bash call:
 
 - **Denied:** reading, copying or writing a secret `.env` file; a wildcard that
   can match one (`cat .e*`); a recursive `grep` over a folder that holds one,
-  up to three levels down. Use `git grep`, or add `--exclude='.env*'`.
-  Naming one next to parentheses, a piped `{ … }` or `$_` is denied too, because
-  the name could reach a command that opens it.
+  up to three levels down, also when the folder is written `$PWD`, `$HOME` or
+  `{apps/web,src}`. Use `git grep`, or add `--exclude='.env*'`.
+  Naming one next to a pipe into a command that opens files, a `$( … )`, a piped
+  `{ … }` or `$_` is denied too, because the name could reach a command that
+  opens it. So is sending the names of a wildcard to a file
+  (`ls .e* > list`): `/dev/null` and `2>&1` are fine.
 - **Allowed:** naming one without opening it, in a commit message, `echo`, `ls`
-  or `git check-ignore`; templates such as `.env.example`; and `.envrc`.
+  or `git check-ignore`, also inside `bash -c '…'` or a plain `( … )` group
+  when nothing carries its output on; templates such as `.env.example`; and
+  `.envrc`.
 
 A mention it cannot explain, such as one inside a Python heredoc, is denied. It
 stops accidents, not a determined bypass: it does not see `find -exec`,
 `rg -uu`, a folder listing piped to a command that opens files
-(`ls -a | xargs cat`), a name kept in a variable from an earlier call, or a
-script that opens the file. It lists file names and never opens a secret file.
+(`ls -a | xargs cat`), a name kept in a variable from an earlier call (it
+reads `$PWD` and `$HOME` only; `$OTHER` is unknown), or a script that opens the
+file. It lists file names and never opens a secret file.
 
 ## Remote databases
 
@@ -153,8 +159,10 @@ The plugin's Supabase MCP server runs with `--read-only`, and the
 `ask-remote-db` hook asks you before a Supabase CLI call that can write to a
 remote database (SPEC.md R9.7):
 
-- **`db push`, `db pull`, `migration repair`:** always, unless the call says
-  `--local`. A pull also records the migration in the remote history. CLI 3 made
+- **`db push`, `db pull`, `db remote commit`, `migration repair`:** always,
+  unless the call says `--local`. A pull also records the migration in the remote
+  history. `db remote commit` is the old name of `db pull` (CLI 2); asking is the
+  safe side while it is unconfirmed that it records the history too. CLI 3 made
   them local by default, but the hook cannot tell which version runs.
 - **`backups restore`, `pull`:** always; they have no local form. `pull` records
   the pulled migration in the remote history too.
@@ -162,7 +170,8 @@ remote database (SPEC.md R9.7):
   `migration squash`, `seed buckets`:** when aimed at a remote with `--linked`,
   `--remote`, `--project-ref` or `--db-url`.
 
-It does not ask for a local URL, `--dry-run`, `db pull --declarative`, or a
+It does not ask when a package manager only installs the CLI (`npm install
+supabase`, `pnpm add supabase`); `npx`, `pnpm dlx` and `npm exec` still do. Nor for a local URL, `--dry-run`, `db pull --declarative`, or a
 `db query` that only reads: inline SQL made of `select`, `with`, `explain` or
 `show`, or the CLI 3 flag `--read-only`. It does ask when it cannot be sure, as
 with SQL in a file or a variable, or with a comment in it. In an unattended `-p`

@@ -110,6 +110,40 @@ test("AC-KIT-031: local targets, dry runs, help and mentions do not ask", () => 
   }
 });
 
+test("AC-KIT-038: the old name of db pull asks, and installing packages does not", () => {
+  for (const command of [
+    "supabase db remote commit",
+    "supabase --workdir apps/web db remote commit",
+    "npx supabase db remote commit",
+    'bash -c "supabase db remote commit"',
+    "supabase db remote commit --linked",
+    "npx supabase db push",
+    "npm exec supabase db push",
+    "npm run supabase db push",
+    "pnpm dlx supabase db push",
+    "yarn supabase db push",
+    "pnpm supabase db push",
+  ]) {
+    assert.ok(remoteWrite(command), command);
+  }
+  assert.equal(remoteWrite("supabase db remote commit"), "supabase db remote commit");
+  for (const command of [
+    "supabase db remote commit --local",
+    "supabase db remote commit --help",
+    "supabase db remote changes",
+    "npm install supabase pull",
+    "npm i -D supabase pull",
+    "npm install -g supabase",
+    "npm uninstall supabase db push",
+    "pnpm add supabase pull",
+    "yarn add supabase db push",
+    "bun add -d supabase pull",
+    "npm update supabase pull",
+  ]) {
+    assert.equal(remoteWrite(command), null, command);
+  }
+});
+
 test("AC-KIT-031: the hook answers `ask` with the reason, and nothing otherwise", () => {
   const run = (input) => execFileSync("node", [HOOK], { input, encoding: "utf8" });
   const event = (command) => JSON.stringify({ tool_name: "Bash", tool_input: { command } });

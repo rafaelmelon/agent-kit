@@ -47,6 +47,23 @@ test("AC-KIT-032: a recursive grep that cannot print one is allowed", () => {
   allowed(["grep -rn TOKEN ."], folder("src/a.ts", ".env.example", "node_modules/x/.env"));
 });
 
+test("AC-KIT-036: names sent to a file, a variable path and a brace list are denied", () => {
+  const dir = folder("apps/web/.env.local", "src/a.ts");
+  denied(["ls .e* > list; xargs cat < list", "ls .e* >> list", "echo .e* > list", "ls .e* 2> list", "ls .e* &> list", "ls -d .e* > /tmp/names && cat /tmp/names"], dir);
+  denied(["grep -rn TOKEN $PWD", "grep -rn TOKEN ${PWD}", "grep -rn TOKEN $PWD/apps", "cd apps && grep -rn TOKEN $PWD", "grep -rn TOKEN {apps/web,src}", "grep -rn TOKEN {src,apps/{web,api}}", "grep -rn TOKEN {apps,docs}/web"], dir);
+});
+
+test("AC-KIT-036: the same forms over a folder without a secret file, and writes that go nowhere, are allowed", () => {
+  const dir = folder("apps/web/a.ts", "src/a.ts");
+  allowed(["grep -rn TOKEN $PWD", "grep -rn TOKEN {apps/web,src}", "grep -rn TOKEN ${PWD}/src", "grep -rn TOKEN $OTHER"], dir);
+  allowed(["ls .e* > /dev/null", "ls .e* 2>/dev/null", "ls .e* 2>&1", "ls .e* &> /dev/null", "ls .e* >/dev/null 2>&1"]);
+});
+
+test("AC-KIT-037: a listing in a nested shell or a plain group is allowed; a read there, or a listing that is piped on, is not", () => {
+  allowed(["bash -c 'ls -d .*'", "(cd src && ls -d .*)", "sh -c 'echo .e*'", "(ls -d .*)", "(cd src && ls -d .*); echo done", 'eval "ls .e*"']);
+  denied(["bash -c 'cat .*'", "(cd src && cat .*)", "bash -c 'ls -d .*' | xargs cat", "(ls -d .*) | xargs cat", "(cd src && ls -d .*) | xargs cat", "bash -c 'ls -d .*' > list", "cat $(bash -c 'ls -d .*')", "(ls -d .*) > list", "bash -c 'ls .e*; cat .e*'", "(cd src && ls -d .*; cat .*)", 'eval "ls .e*" | xargs cat', "echo $(ls -d .*)"]);
+});
+
 test("AC-KIT-033: naming a secret env file without opening it is allowed", () => {
   allowed([
     'git commit -m "docs: explain .env handling"',
