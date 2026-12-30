@@ -17,6 +17,7 @@ const LOCAL_BY_DEFAULT = new Set(["db reset", "db query", "migration up", "migra
 const LOCAL_URL = /^[a-z]+:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i;
 
 // Package manager subcommands that only manage packages: `npm install supabase pull` is not a CLI call.
+// Only as the first argument: after an option, `--prefix install` would hide a real call.
 const PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 const PACKAGE_SUBCOMMANDS = new Set(["install", "i", "add", "remove", "rm", "uninstall", "un", "update", "upgrade", "up", "ci", "info", "view", "ls", "list", "outdated", "audit", "link", "unlink", "why", "init", "create"]);
 
@@ -29,7 +30,7 @@ function cliCalls(words) {
   const head = words[start]?.split("/").pop() ?? "";
   if (isCli(head)) return [words.slice(start + 1)];
   if (!LAUNCHERS.has(head)) return [];
-  if (PACKAGE_MANAGERS.has(head) && PACKAGE_SUBCOMMANDS.has(words.slice(start + 1).find((w) => !w.startsWith("-")))) return [];
+  if (PACKAGE_MANAGERS.has(head) && PACKAGE_SUBCOMMANDS.has(words[start + 1])) return [];
   return words.flatMap((word, i) => (i > start && isCli(word) ? [words.slice(i + 1)] : []));
 }
 

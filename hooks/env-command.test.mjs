@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { secretReach } from "./env-command.mjs";
+import { expandBraces } from "./env-paths.mjs";
 
 const HOOK = fileURLToPath(new URL("./block-env-access.mjs", import.meta.url));
 const created = [];
@@ -57,6 +58,35 @@ test("AC-KIT-036: the same forms over a folder without a secret file, and writes
   const dir = folder("apps/web/a.ts", "src/a.ts");
   allowed(["grep -rn TOKEN $PWD", "grep -rn TOKEN {apps/web,src}", "grep -rn TOKEN ${PWD}/src", "grep -rn TOKEN $OTHER"], dir);
   allowed(["ls .e* > /dev/null", "ls .e* 2>/dev/null", "ls .e* 2>&1", "ls .e* &> /dev/null", "ls .e* >/dev/null 2>&1"]);
+});
+
+test("AC-KIT-036: a brace list longer than the cap is denied, quickly, and never read in part", () => {
+  const dir = folder("zz/h9/.env.local", "zz/p0/a.ts");
+  const many = Array.from({ length: 70 }, (_, i) => `p${i}`);
+  denied([`grep -rn T zz/{${many.join(",")},h9}`, `grep -rn T zz/{h9,${many.join(",")}}`], dir);
+  const started = Date.now();
+  denied([`grep -rn T ${"{x,y}".repeat(40)}`], dir);
+  assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+  // Without a secret in reach a list under the cap is allowed; a nested one that stays under it too.
+  const clean = folder("zz/a.ts");
+  allowed([`grep -rn T zz/{${many.slice(0, 60).join(",")}}`, "grep -rn T {a,b}{c,d}{e,f}"], clean);
+});
+
+test("AC-KIT-036: expandBraces counts while it expands and says when the list is incomplete", () => {
+  assert.deepEqual(expandBraces("{a,b}{c,d}"), { paths: ["ac", "ad", "bc", "bd"], complete: true });
+  assert.deepEqual(expandBraces("plain"), { paths: ["plain"], complete: true });
+  assert.equal(expandBraces(`{${Array.from({ length: 64 }, (_, i) => i).join(",")}}`).complete, true);
+  const over = expandBraces(`{${Array.from({ length: 65 }, (_, i) => i).join(",")}}`);
+  assert.equal(over.complete, false);
+  assert.ok(over.paths.length <= 64);
+  const started = Date.now();
+  assert.equal(expandBraces("{x,y}".repeat(30)).complete, false);
+  assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+});
+
+test("AC-KIT-036: names written to a file through a filter that follows, or a descriptor, are denied", () => {
+  denied(["ls .e* | cat > list; xargs cat < list", "ls .e* | head > list", "ls .e* | sort >> list", "exec 3>list; ls .e* >&3", "ls .e* >&3", "echo .e* 1>&3"]);
+  allowed(["ls .e* | head -3", "ls .e* | cat 2>/dev/null", "ls .e* 2>&1 | head", "ls .e* >&2", "ls .e* 1>&2"]);
 });
 
 test("AC-KIT-037: a listing in a nested shell or a plain group is allowed; a read there, or a listing that is piped on, is not", () => {

@@ -136,7 +136,8 @@ The hook judges each command in a Bash call:
 - **Denied:** reading, copying or writing a secret `.env` file; a wildcard that
   can match one (`cat .e*`); a recursive `grep` over a folder that holds one,
   up to three levels down, also when the folder is written `$PWD`, `$HOME` or
-  `{apps/web,src}`. Use `git grep`, or add `--exclude='.env*'`.
+  `{apps/web,src}` (a list that expands to more than 64 paths is denied, since
+  it cannot be read in full). Use `git grep`, or add `--exclude='.env*'`.
   Naming one next to a pipe into a command that opens files, a `$( … )`, a piped
   `{ … }` or `$_` is denied too, because the name could reach a command that
   opens it. So is sending the names of a wildcard to a file
@@ -150,8 +151,8 @@ A mention it cannot explain, such as one inside a Python heredoc, is denied. It
 stops accidents, not a determined bypass: it does not see `find -exec`,
 `rg -uu`, a folder listing piped to a command that opens files
 (`ls -a | xargs cat`), a name kept in a variable from an earlier call (it
-reads `$PWD` and `$HOME` only; `$OTHER` is unknown), or a script that opens the
-file. It lists file names and never opens a secret file.
+reads `$PWD` and `$HOME` only; `$OTHER` is unknown), a brace sequence
+(`h{1..9}`) or `~+`, which it does not expand, or a script that opens the file. It lists file names and never opens a secret file.
 
 ## Remote databases
 

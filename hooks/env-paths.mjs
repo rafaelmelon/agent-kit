@@ -2,7 +2,7 @@
 // `$HOME` and `{a,b}` lists. It reads text only and never touches the disk.
 import { homedir } from "node:os";
 
-// A list that expands past this many paths is cut here, so a hostile string cannot hang the hook.
+// A list that expands to more paths than this is reported as incomplete, never cut: the caller must not read a part of it as the whole.
 const MAX_PATHS = 64;
 
 /** `$PWD`, `${PWD}`, `$HOME` and `${HOME}` replaced; any other variable is left as it is (it is unknown to the hook). */
@@ -12,7 +12,8 @@ export function withKnownVariables(word, cwd) {
     .replace(/\$(?:HOME|\{HOME\})(?![A-Za-z0-9_])/g, homedir());
 }
 
-function expand(word) {
+// Expands one word, counting the paths it makes as it goes, so a long list stops at the cap instead of after it.
+function expand(word, state) {
   let depth = 0;
   let open = -1;
   let commas = [];
@@ -32,12 +33,25 @@ function expand(word) {
         const edges = [open, ...commas, i];
         const head = word.slice(0, open);
         const tail = word.slice(i + 1);
-        return edges.slice(0, -1).flatMap((from, n) => expand(head + word.slice(from + 1, edges[n + 1]) + tail));
+        const paths = [];
+        for (let n = 0; n < edges.length - 1 && !state.overflow; n += 1) {
+          paths.push(...expand(head + word.slice(edges[n] + 1, edges[n + 1]) + tail, state));
+        }
+        return paths;
       }
     }
   }
-  return [word];
+  if (state.count >= MAX_PATHS) state.overflow = true;
+  else state.count += 1;
+  return state.overflow ? [] : [word];
 }
 
-/** `{apps/web,src}` becomes `apps/web` and `src`; nested lists too. A word without a list stays as it is. */
-export const expandBraces = (word) => expand(word).slice(0, MAX_PATHS);
+/**
+ * `{apps/web,src}` becomes `apps/web` and `src`; nested lists too. A word without
+ * a list stays as it is. `complete` is false when the list is longer than the cap.
+ */
+export function expandBraces(word) {
+  const state = { count: 0, overflow: false };
+  const paths = expand(word, state);
+  return { paths, complete: !state.overflow };
+}

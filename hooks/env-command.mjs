@@ -134,8 +134,8 @@ const PLAIN_GROUP = /(^|[;\n]|&&|\|\|)(\s*)\(([^()`$]*)\)(?=\s*(?:$|[;\n]|&&|\|\
 /** Whether names printed by `ls` or `echo` stay in their own pipeline. */
 const namesStay = (command) => !GROUPED.test(unquoted(command).replace(PLAIN_GROUP, "$1$2$3")) && !LAST_ARGUMENT.test(command);
 
-/** Whether a command sends its output to a file: `>` and `>>`, but not `/dev/null` or a copy of a descriptor (`2>&1`). */
-const writesOut = (part) => />/.test(part.replace(/\d*>&\d+|(?:\d+|&)?>>?\s*\/dev\/null/g, ""));
+/** Whether a command sends its output to a file: `>` and `>>`, but not `/dev/null` or a copy of stdout or stderr (`2>&1`); `>&3` may be a file. */
+const writesOut = (part) => />/.test(part.replace(/\d*>&[12](?!\d)|(?:\d+|&)?>>?\s*\/dev\/null/g, ""));
 
 function wildcardReachesSecrets(command, segments) {
   const nested = segments.flatMap(({ words, via }, index) => {
@@ -153,7 +153,8 @@ function wildcardReachesSecrets(command, segments) {
     // Commands at even positions, the separators after them at odd ones.
     const parts = plain.split(/(&&|\|\||[;|\n()`])/);
     const head = (i) => parts[i]?.trim().split(/\s+/)[0];
-    const travels = (i) => parts[i + 1] === "|" && (!TEXT_FILTERS.has(head(i + 2)) || travels(i + 2));
+    // A filter that follows may write the names to a file: `ls .e* | cat > list`.
+    const travels = (i) => parts[i + 1] === "|" && (!TEXT_FILTERS.has(head(i + 2)) || writesOut(parts[i + 2]) || travels(i + 2));
     return parts.some((part, i) => {
       if (i % 2 || !part.trim().split(/[\s<>]+/).some(globReachesSecrets)) return false;
       return !NAMES_ONLY.has(head(i)) || !contained || travels(i) || writesOut(part);
@@ -240,8 +241,10 @@ function grepReachesSecrets(segments, cwd) {
     if (!grep.recursive || !grep.prints) continue;
     const paths = grep.paths.filter((p) => !/^\d*[<>]/.test(p) && p !== "/dev/null");
     // A path from `$(…)` reads as "", and is unknown rather than the current folder.
-    const where = (paths.length ? paths.filter(Boolean) : ["."]).flatMap((p) => expandBraces(withKnownVariables(p, dir)));
-    if (where.flatMap((p) => expandPath(at(p))).some((p) => holdsSecret(p, grep))) return true;
+    const lists = (paths.length ? paths.filter(Boolean) : ["."]).map((p) => expandBraces(withKnownVariables(p, dir)));
+    // A brace list too long to read in full is denied: part of it could hold the secret.
+    if (lists.some((list) => !list.complete)) return true;
+    if (lists.flatMap((list) => list.paths).flatMap((p) => expandPath(at(p))).some((p) => holdsSecret(p, grep))) return true;
   }
   return false;
 }
