@@ -7,6 +7,7 @@ import { readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { isSecretEnvPath, isTemplateSuffix } from "./env-guard.mjs";
+import { expandBraces, withKnownVariables } from "./env-paths.mjs";
 import { commandStart, commitOptions, expandSegments, parseGit } from "./git-command.mjs";
 
 const ENV_TOKEN = /(?:^|[\s"'`=:(<>|&;/])\.env((?:\.[A-Za-z0-9_-]+)*)(?![A-Za-z0-9_])/g;
@@ -127,27 +128,36 @@ function unquoted(command) {
     });
 }
 
+// A plain `( … )` group that ends the command, a `;`, `&&` or `||` hands its output nowhere else.
+const PLAIN_GROUP = /(^|[;\n]|&&|\|\|)(\s*)\(([^()`$]*)\)(?=\s*(?:$|[;\n]|&&|\|\|))/g;
+
 /** Whether names printed by `ls` or `echo` stay in their own pipeline. */
-const namesStay = (command) => !GROUPED.test(unquoted(command)) && !LAST_ARGUMENT.test(command);
+const namesStay = (command) => !GROUPED.test(unquoted(command).replace(PLAIN_GROUP, "$1$2$3")) && !LAST_ARGUMENT.test(command);
+
+/** Whether a command sends its output to a file: `>` and `>>`, but not `/dev/null` or a copy of stdout or stderr (`2>&1`); `>&3` may be a file. */
+const writesOut = (part) => />/.test(part.replace(/\d*>&[12](?!\d)|(?:\d+|&)?>>?\s*\/dev\/null/g, ""));
 
 function wildcardReachesSecrets(command, segments) {
-  const nested = segments.flatMap(({ words }) => {
-    if (words[commandStart(words)] === "eval") return [words.slice(commandStart(words) + 1).join(" ")];
-    const at = words.findIndex((w) => SHELLS.has(w.split("/").pop()));
-    const flag = at === -1 ? -1 : words.findIndex((w, i) => i > at && /^-[a-z]*c[a-z]*$/.test(w));
-    return flag === -1 ? [] : [words[flag + 1] ?? ""];
+  const nested = segments.flatMap(({ words, via }, index) => {
+    const start = commandStart(words);
+    const flag = words.findIndex((w, i) => i > start && /^-[a-z]*c[a-z]*$/.test(w));
+    const text = words[start] === "eval" ? words.slice(start + 1).join(" ") : SHELLS.has(words[start]?.split("/").pop()) && flag !== -1 ? (words[flag + 1] ?? "") : null;
+    if (text === null) return [];
+    // Its names stay in it only when nothing around the call carries its output on: a pipe, a file, `$(…)`.
+    const leaves = via || namesTravel(segments, index) || words.some((w) => writesOut(w)) || !namesStay(command);
+    return [{ text, leaves }];
   });
-  return [command, ...nested].some((text, depth) => {
+  return [{ text: command, leaves: false }, ...nested].some(({ text, leaves }) => {
     const plain = unquoted(text);
-    // The output of a nested shell can go anywhere, so names do not stay in it.
-    const contained = depth === 0 && namesStay(text);
+    const contained = !leaves && namesStay(text);
     // Commands at even positions, the separators after them at odd ones.
     const parts = plain.split(/(&&|\|\||[;|\n()`])/);
     const head = (i) => parts[i]?.trim().split(/\s+/)[0];
-    const travels = (i) => parts[i + 1] === "|" && (!TEXT_FILTERS.has(head(i + 2)) || travels(i + 2));
+    // A filter that follows may write the names to a file: `ls .e* | cat > list`.
+    const travels = (i) => parts[i + 1] === "|" && (!TEXT_FILTERS.has(head(i + 2)) || writesOut(parts[i + 2]) || travels(i + 2));
     return parts.some((part, i) => {
       if (i % 2 || !part.trim().split(/[\s<>]+/).some(globReachesSecrets)) return false;
-      return !NAMES_ONLY.has(head(i)) || !contained || travels(i);
+      return !NAMES_ONLY.has(head(i)) || !contained || travels(i) || writesOut(part);
     });
   });
 }
@@ -231,7 +241,10 @@ function grepReachesSecrets(segments, cwd) {
     if (!grep.recursive || !grep.prints) continue;
     const paths = grep.paths.filter((p) => !/^\d*[<>]/.test(p) && p !== "/dev/null");
     // A path from `$(…)` reads as "", and is unknown rather than the current folder.
-    if ((paths.length ? paths.filter(Boolean) : ["."]).flatMap((p) => expandPath(at(p))).some((p) => holdsSecret(p, grep))) return true;
+    const lists = (paths.length ? paths.filter(Boolean) : ["."]).map((p) => expandBraces(withKnownVariables(p, dir)));
+    // A brace list too long to read in full is denied: part of it could hold the secret.
+    if (lists.some((list) => !list.complete)) return true;
+    if (lists.flatMap((list) => list.paths).flatMap((p) => expandPath(at(p))).some((p) => holdsSecret(p, grep))) return true;
   }
   return false;
 }

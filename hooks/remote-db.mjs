@@ -10,10 +10,16 @@ const LAUNCHERS = new Set(["npx", "pnpx", "bunx", "npm", "pnpm", "yarn", "bun", 
 // These have no local form. `pull` also records the pulled migration remotely.
 const REMOTE_ONLY = new Set(["backups restore", "pull"]);
 // Remote unless told otherwise. CLI 3 made them local by default, but the hook cannot tell which version runs.
-const REMOTE_BY_DEFAULT = new Set(["db push", "db pull", "migration repair"]);
+// `db remote commit` is the old name of `db pull`; that it records the migration remotely too is likely, not confirmed.
+const REMOTE_BY_DEFAULT = new Set(["db push", "db pull", "db remote commit", "migration repair"]);
 // Local unless --linked, --remote, --project-ref or --db-url says otherwise.
 const LOCAL_BY_DEFAULT = new Set(["db reset", "db query", "migration up", "migration down", "migration squash", "seed buckets"]);
 const LOCAL_URL = /^[a-z]+:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i;
+
+// Package manager subcommands that only manage packages: `npm install supabase pull` is not a CLI call.
+// Only as the first argument: after an option, `--prefix install` would hide a real call.
+const PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const PACKAGE_SUBCOMMANDS = new Set(["install", "i", "add", "remove", "rm", "uninstall", "un", "update", "upgrade", "up", "ci", "info", "view", "ls", "list", "outdated", "audit", "link", "unlink", "why", "init", "create"]);
 
 const isCli = (word) => /^supabase(?:@.+)?$/.test(word.split("/").pop());
 const isOn = (args, flag) => args.some((a) => a === flag || a === `${flag}=true`);
@@ -24,18 +30,19 @@ function cliCalls(words) {
   const head = words[start]?.split("/").pop() ?? "";
   if (isCli(head)) return [words.slice(start + 1)];
   if (!LAUNCHERS.has(head)) return [];
+  if (PACKAGE_MANAGERS.has(head) && PACKAGE_SUBCOMMANDS.has(words[start + 1])) return [];
   return words.flatMap((word, i) => (i > start && isCli(word) ? [words.slice(i + 1)] : []));
 }
 
 function subcommand(args) {
   const words = [];
-  for (let i = 0; i < args.length && words.length < 2; i += 1) {
+  for (let i = 0; i < args.length && words.length < 3; i += 1) {
     if (VALUE_FLAGS.has(args[i])) i += 1;
     else if (!args[i].startsWith("-")) words.push(args[i]);
   }
   if (words[0] === "pull") return "pull";
   if (words[0] === "migrations") words[0] = "migration"; // the CLI accepts both
-  return words.join(" ");
+  return words.slice(0, words[0] === "db" && words[1] === "remote" ? 3 : 2).join(" ");
 }
 
 /** Whether the call is aimed at a remote database. `--remote` (CLI 3) takes a project, a branch or a URL. */

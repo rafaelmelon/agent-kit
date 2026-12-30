@@ -71,8 +71,13 @@ function isJson(value) {
   }
 }
 
+const DOUBLE_QUOTED = /^"(?:[^"\\]|\\.)*"$/;
+// What YAML defines after a backslash in double quotes: 0 a b t tab n v f r e space " / \\ N _ L P, xNN, uNNNN, UNNNNNNNN.
+const VALID_ESCAPE = /\\(?:[0abt\tnvfre "\/\\N_LP]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})/g;
+
 /** Why a strict YAML parser would reject or cut a one-line frontmatter value, or null. */
 export function yamlProblem(value) {
+  if (/^"/.test(value) && DOUBLE_QUOTED.test(value)) return value.slice(1, -1).replace(VALID_ESCAPE, "").includes("\\") ? "has an escape that YAML does not define inside double quotes (use single quotes, or double the backslash)" : null;
   if (/^["']/.test(value)) return /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/.test(value) ? null : "opens a quote that does not close at its end";
   if (/^\[[\w<][^[\]{}"'#:,]*(?:,\s*[\w<][^[\]{}"'#:,]*)*\]$/.test(value) || isJson(value)) return null;
   if (/^[-?:](?:\s|$)/.test(value)) return `starts with \`${value[0]} \`, which has a meaning in YAML`;
@@ -89,7 +94,7 @@ export function checkFrontmatterYaml(repo) {
     for (const line of block.split("\n")) {
       const [, key, value] = /^([A-Za-z][\w-]*):\s*(.*?)\s*$/.exec(line) ?? [];
       const problem = value && yamlProblem(value);
-      if (problem) out.push(violation(file, "R7.7", `\`${key}\` ${problem}`, "put the value in double quotes"));
+      if (problem) out.push(violation(file, "R7.7", `\`${key}\` ${problem}`, /escape/.test(problem) ? "put the value in single quotes, or double each backslash" : "put the value in double quotes"));
     }
   }
   return out;
