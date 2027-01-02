@@ -21,7 +21,7 @@ Do not use it for ordinary choices (naming, layout, which helper to call). It co
 ## Steps
 
 1. **State the decision** in three lines: what you will do, what you rejected, and why. Include the assumption it rests on most.
-2. **Start a reviewer with fresh context:** a subagent or a new session that gets only those three lines, the relevant files and the issue. Do not give it your reasoning history; that is what would bias it.
+2. **Start a reviewer with fresh context:** a subagent (a new session only where the tool has none) that gets only those three lines, the relevant files and the issue. Do not give it your reasoning history; that is what would bias it.
 3. **Give it one job:** find a concrete way this decision fails (an input, a user, a sequence, a race, a missing case), and say what evidence would settle it. It reports `holds`, `fails` or `unclear`, with the scenario.
 4. **Settle each objection** by evidence, not by argument: run the scenario, read the code or the docs (`source-driven`), or write the failing test (`debugging`). An objection you cannot test is `unclear`, and the user decides.
 5. **Record the outcome** with the decision: the objections raised, how each was settled, and what changed. A rejected option and why goes into the handoff's Decisions (SPEC.md R11.6).

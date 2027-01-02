@@ -19,7 +19,11 @@ Arguments: $ARGUMENTS (the text typed after `/review-pr`; in a tool that does no
 
 ## Steps
 
-0. **Independence check.** If this conversation planned, wrote or already reviewed the change, stop and recommend a fresh session. Continue only if the user insists, and mark the review "not independent".
+0. **Hand it to one reviewer.** Unless you are that reviewer, start exactly one subagent with fresh context (a general-purpose one, never a fork of this conversation) and do not open a session.
+   - Give it only the PR number and repository, the path of this file and of the project spec, and this order: "You are the reviewer. Follow steps 1 to 5 and return the report. Start no other agent or session, and post nothing."
+   - Do not give it your opinion of the change or this conversation: that is what would bias it.
+   - When it returns, do step 6 here. A second round gets a new subagent.
+   - No subagents in this tool: if this conversation planned, wrote or already reviewed the change, recommend a fresh session. Continue here only if the user insists, and mark the review "not independent".
 1. **Read** the PR with the `gh` CLI (title, description, diff, comments, `gh pr checks`), its linked issue for the ACs, and the project spec if it exists.
 2. **Choose the depth** from the diff size and state it in the report:
    - **Lean** (≤ ~150 changed lines): one pass with the checklist.
@@ -88,4 +92,4 @@ Mistakes AI-written code makes and human-written code rarely does. Report each w
 
 ## Next step
 
-If changes are requested, run `/fix-review <pr-number>` to close this round.
+If changes are requested, run `/fix-review <pr-number>` in the session that wrote the change.

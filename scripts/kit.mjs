@@ -2,17 +2,20 @@
 // kit: workspace tools for agent-kit. No dependencies, no model calls.
 //   kit doctor <folder> [--stale-days N] [--json]   readiness of every project in a folder
 //   kit bootstrap <project> [--apply] [--git-init]  bring one project up to the baseline (dry run by default)
-//   kit digest <folder> [--stale-days N] [--out FILE]  open PRs, failing CI and stale handoffs, as Markdown
+//   kit digest <folder> [--stale-days N] [--out FILE]  open PRs, failing CI, stale handoffs and leftovers, as Markdown
+//   kit close-check <worktree> [--json]             what removing a worktree would lose; exits 1 when something blocks it
 import { statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { applyBootstrap, formatPlan, planBootstrap } from "./lib/bootstrap.mjs";
 import { collect, formatDigest } from "./lib/digest.mjs";
-import { formatTable, scan } from "./lib/doctor.mjs";
+import { formatTable, githubRepo, scan } from "./lib/doctor.mjs";
+import { closeCheck, formatCloseCheck } from "./lib/worktrees.mjs";
 
 const USAGE = `Usage:
   node scripts/kit.mjs doctor <folder> [--stale-days N] [--json]
   node scripts/kit.mjs bootstrap <project> [--apply] [--git-init]
-  node scripts/kit.mjs digest <folder> [--stale-days N] [--out FILE]`;
+  node scripts/kit.mjs digest <folder> [--stale-days N] [--out FILE]
+  node scripts/kit.mjs close-check <worktree> [--json]`;
 
 function fail(message) {
   console.error(`${message}\n\n${USAGE}`);
@@ -76,6 +79,17 @@ if (options.command === "doctor") {
     }
     console.log(`digest written to ${resolve(options.out)}`);
   } else console.log(markdown);
+} else if (options.command === "close-check") {
+  const dir = directory(options.target);
+  let check;
+  try {
+    check = closeCheck(dir, { repo: githubRepo(dir) });
+  } catch (error) {
+    console.error(`BLOCKED: cannot check ${dir}: ${error.message.split("\n")[0]}`);
+    process.exit(1);
+  }
+  console.log(options.json ? JSON.stringify(check, null, 2) : formatCloseCheck(check));
+  if (check.blockers.length) process.exitCode = 1;
 } else {
   fail(options.command ? `Unknown command ${options.command}` : "Missing command");
 }

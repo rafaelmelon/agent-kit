@@ -90,11 +90,11 @@ more specific instruction.
 |----|------|
 | R8.1 | Bug fixes are surgical: find the root cause, align with an existing pattern, keep to ~4 production files unless the user agrees to more, no refactors in the same change. Offer the broader fix as a follow-up. |
 | R8.2 | A bug fix ships with a test that fails on the unfixed code and passes on the fix. |
-| R8.3 | One task, one branch. When another agent or a human has work in progress, use a dedicated git worktree branched from the up-to-date remote base. Never edit inside a dirty checkout you do not own, and never switch, reset or delete another agent's branch or worktree. |
-| R8.4 | Before opening a PR, `git diff --name-only origin/<base>...HEAD` lists only the intended files. After the PR opens, remove the local worktree and branch; keep the remote branch until merge. |
+| R8.3 | One task, one branch. When another agent or a human has work in progress, use a dedicated git worktree in `<project>/.claude/worktrees/`, branched from the up-to-date remote base. Never edit inside a dirty checkout you do not own, and never switch, reset or delete another agent's branch or worktree. |
+| R8.4 | Before opening a PR, `git diff --name-only origin/<base>...HEAD` lists only the intended files. The worktree and its branch stay until the PR is merged or closed, because review fixes happen there; then `/close-task` removes them. |
 | R8.5 | Never merge a PR. "Create a PR and merge" means: create it, return the URL, and wait for a separate merge instruction. |
 | R8.6 | No scratch files (PR bodies, notes, debug output) in the repository. Use the session scratchpad or a temp directory. |
-| R8.7 | A reviewer that helped write a change is not independent. Run reviews in a fresh session, and prove each blocking finding with a test that fails on the PR head, or label it plausible; the review leaves nothing on the PR branch. |
+| R8.7 | A reviewer that helped write a change is not independent. Run each review in one subagent with fresh context (a new session only where the tool has no subagents), and prove each blocking finding with a test that fails on the PR head, or label it plausible; the review leaves nothing on the PR branch. |
 | R8.8 | Tests follow the `test-rules` skill (`.claude/skills/test-rules/SKILL.md`): the right layer, a real assertion, failure cases on money, auth and state paths. |
 | R8.9 | Plans keep deferred work (committed, later issue) separate from out-of-scope work (excluded). A plan that contradicts an earlier decision surfaces it for the user; it never keeps or drops it silently. |
 | R8.10 | Never bypass git hooks (`--no-verify`, `commit -n`), and never lower the quality bar to get a check to pass: no new type or lint suppressions, skipped or focused tests, deleted tests, fewer assertions, or lowered coverage or lint thresholds. An exception the user wants carries `guard-allow: <reason>` on the line. |
@@ -124,9 +124,11 @@ more specific instruction.
 
 | ID | Rule |
 |----|------|
-| R11.1 | Each project keeps its working state in `.agent/handoff.md`. It is local and never committed (the plugin's SessionStart hook adds `.agent/` to `.git/info/exclude`), so it may hold private details, and it is never copied into issues, PRs or commits. |
+| R11.1 | Each project keeps its working state in `.agent/handoff.md`. It is local and never committed (the plugin's SessionStart hook adds `.agent/` to `.git/info/exclude`), so it may hold private details, and it is never copied into issues, PRs or commits. A linked worktree uses the handoff of the main checkout. |
 | R11.2 | Fixed shape, one screen and at most 8,000 characters (a longer one does not reach the session whole): `# Handoff`, then `## State` (what is true now), `## Next` (numbered, in order), `## Decisions` (settled, dated, not to be reopened) and `## Resume` (the first file, command or question). A snapshot, not a log: rewrite it, never append history. |
 | R11.3 | The agent reads it when a session starts (the hook injects it; other tools read it first) and updates it without being asked: when a task closes, when a decision is made, and before a session ends or is compacted. `/handoff` rewrites it on demand. |
-| R11.4 | One session per workstream. When the work changes subject (another repository, another system), say so and suggest a new session that starts from the handoff. |
+| R11.4 | One session per workstream. When the work changes subject (another repository, another system), say so and suggest a new session, opened in that project's folder, that starts from its handoff. |
 | R11.5 | Headings stay in English; the content is in the user's language. |
 | R11.6 | `## Decisions` also records what was tried and rejected: `- YYYY-MM-DD: tried X, rejected because Y.` The branch shows what changed; this is the only place the why survives. Before closing a task or ending a session, the agent checks that every dead end of that work is written down. |
+| R11.7 | A session that another session opened does not open more: new work goes to an issue or to the handoff. The session that opened it collects the result and proposes closing it. Review fixes happen in the session that wrote the change. |
+| R11.8 | When a task ends (PR merged or closed, or the work is dropped), run `/close-task`: handoff first, then the worktree, then the session. Nothing is removed or archived without the user's confirmation. |

@@ -33,7 +33,8 @@ same workflow for agents that support native commands, rules, or skills.
 ## Standard development cycle
 
 The full cycle is: idea → issue → plan → build → review → deploy →
-spec sync. Steps 1 and 5 below cover the new ends of it.
+spec sync. Steps 1 and 5 below cover the new ends of it. `/close-task` then
+ends the task (see Closing a task).
 
 ### 1. Create a GitHub Issue
 
@@ -72,12 +73,19 @@ git checkout -b feat/movie-add-watchlist
 ```
 
 When another agent or task is already running in the same repo, use a
-worktree instead of switching branches (`SPEC.md` R8.3):
+worktree instead of switching branches (`SPEC.md` R8.3). Run this in the main
+checkout: from inside a worktree it would put one inside the other.
 
 ```bash
 git fetch --prune
-git worktree add ../movie-add-watchlist -b feat/movie-add-watchlist origin/main
+git worktree add .claude/worktrees/movie-add-watchlist --no-track -b feat/movie-add-watchlist origin/main
 ```
+
+Worktrees live inside the project, never next to it, so the workspace folder
+lists projects only. The plugin's SessionStart hook keeps `.claude/worktrees/`
+out of git through `.git/info/exclude`; in Cursor and Codex, add that line
+yourself. If a test runner or linter picks up the copies, exclude
+`**/.claude/worktrees/**` in its config.
 
 The Build role follows the plan step by step. It will:
 - Read existing code before writing
@@ -98,8 +106,9 @@ it against the current official docs.
 gh pr create --title "feat(movie): add watchlist" --body "Closes #42"
 ```
 
-Review it from a **fresh session**, so the reviewer does not share the
-author's assumptions (`SPEC.md` R8.7):
+`/review-pr` hands the review to **one subagent with fresh context**, so the
+reviewer does not share the author's assumptions (`SPEC.md` R8.7), and no
+session is left open. In a tool without subagents, run it from a fresh session:
 
 ```text
 /review-pr 15
@@ -117,7 +126,7 @@ When the review asks for changes, close that round with:
 /fix-review 15
 ```
 
-`/fix-review` fixes only what the round raised. Anything new becomes a
+Run it in the session that wrote the change. `/fix-review` fixes only what the round raised. Anything new becomes a
 follow-up issue.
 
 ### 5. Deploy
@@ -146,6 +155,9 @@ it can name real people, accounts and folders that a repository must not.
 
 - **Claude Code** reads it by itself: the plugin's SessionStart hook hands it to
   every new session and adds `.agent/` to `.git/info/exclude` the first time.
+  In a linked worktree it hands over the main checkout's handoff. In a workspace
+  folder (outside git, with two or more projects in it) it lists the projects
+  instead, so open each session in the folder of its project.
   When a long conversation is compacted, a PreCompact hook tells the summary to
   keep what the handoff needs, and the session's first action afterwards is to
   bring the handoff up to date.
@@ -157,8 +169,10 @@ it can name real people, accounts and folders that a repository must not.
   does it on demand. It is a snapshot under one screen and 8,000 characters,
   never a log: Claude Code cuts what a hook delivers at 10,000, so over that the
   session is told to read the file instead.
-- One session per workstream: when the subject changes, start a new session and
-  let it begin from the handoff.
+- One session per workstream: when the subject changes, start a new session in
+  that project's folder and let it begin from the handoff.
+- A session that another one opened does not open more (R11.7). New work goes to
+  an issue or to the handoff.
 
 **Limits.** It is a file, so it relies on the agent writing to it: `/handoff`
 and the close-of-task check in R11.6 are the safeguards, not a guarantee. It is
@@ -166,16 +180,34 @@ per project and per machine, not a live channel between agents running at the
 same time. For live messaging or shared task state, a tool built for that (an
 MCP server such as Concord) can sit alongside it.
 
+## Closing a task
+
+A task ends when its pull request is merged or closed, or when you drop it. Run
+`/close-task`: it checks that nothing would be lost, updates the handoff, and
+asks once before it removes the worktree and archives the session (`SPEC.md`
+R11.8). The check is a command of its own:
+
+```bash
+node <path-to-agent-kit>/scripts/kit.mjs close-check <worktree>
+```
+
+It exits with 1 when there are uncommitted changes, or commits that are neither
+on a remote nor in a merged pull request, and also when it cannot tell. It lists
+the files git ignores too, because `git worktree remove` deletes those without a
+warning. It trusts the remote branches as last fetched, and it does not see
+files marked `assume-unchanged` or `skip-worktree`.
+
 ## When to use each command
 
 | Situation | Command |
 |-----------|---------|
 | Starting a new feature or fix | Create a GitHub Issue, then `/plan-issue` or the equivalent prompt |
 | About to implement | Confirm the plan first |
-| Reviewing someone's PR (or your own) | `/review-pr <number>` in a fresh session |
+| Reviewing someone's PR (or your own) | `/review-pr <number>`: a subagent reviews it |
 | Review asked for changes | `/fix-review <number>` |
 | After merging a feature | `/update-spec` or the equivalent prompt |
 | A task closed, a decision was made, or the session is ending | `/handoff` (the agent also does it unasked) |
+| A task is finished, or a child session delivered its result | `/close-task` |
 | You have an idea but no issue yet | `/interview-me` |
 | A merged commit should go live | `/deploy` |
 | A project is missing the baseline (no `AGENTS.md`, `CLAUDE.md` or spec) | `/bootstrap-project` |
@@ -203,10 +235,12 @@ node <path-to-agent-kit>/scripts/kit.mjs doctor <workspace-folder>
 
 It prints one row per project (git, `AGENTS.md`, `CLAUDE.md`, spec, handoff
 age, CI) and a `flags` column with what to fix. It only checks
-whether files exist and reads the git remote, the length
+whether files exist, asks git for each project's worktrees, and reads the git remotes, the length
 of the handoff (flagged over 8,000 characters) and
 `.claude-plugin/plugin.json` (to recognise this toolkit); it never opens secret
-files. A project it cannot read shows as `unreadable` and does not stop the table. Add `--json` for scripts, `--stale-days N` to change when a
+files. Worktrees are listed
+under their project, below the table, and a repository with no remote is flagged:
+its history is only on your computer. A project it cannot read shows as `unreadable` and does not stop the table. Add `--json` for scripts, `--stale-days N` to change when a
 handoff counts as old (default 14).
 
 To fix one project, run `/bootstrap-project` in it. It shows a dry run, asks
@@ -219,8 +253,8 @@ lint and test commands in its `AGENTS.md`, so agents use those.
 ### Weekly portfolio digest
 
 One command writes a Markdown page about every GitHub project in the workspace
-folder: open pull requests, failing CI on the default branch and stale
-handoffs, each with its full URL.
+folder: open pull requests, failing CI on the default branch, stale handoffs,
+worktrees whose pull request is already merged, and repositories with no remote.
 
 ```bash
 node <path-to-agent-kit>/scripts/kit.mjs digest <workspace-folder> --out ~/digest.md
@@ -266,6 +300,20 @@ is not reported.
 A Claude Code scheduled task can run the same command and show the result, but
 each run is a model run and counts against your plan's usage; the command above
 does not.
+
+### Weekly cleanup review
+
+To find what nobody closed, schedule this prompt once a week in a tool that can
+list its own sessions, such as the Claude Code desktop app. It is a model run,
+so it counts against your plan; the digest command alone does not.
+
+```text
+Run `node <path-to-agent-kit>/scripts/kit.mjs digest <workspace-folder>` and list
+the open sessions. Propose what to close: merged worktrees, finished child
+sessions, and sessions idle for more than 14 days that are not waiting for an
+answer. Give the reason for each one. Do not archive, move or delete anything:
+I will run /close-task for the ones I accept.
+```
 
 ## Project spec conventions
 
