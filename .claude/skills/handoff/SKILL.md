@@ -8,7 +8,7 @@ description: Rewrite the project's session handoff (.agent/handoff.md) from the 
 Rewrite `.agent/handoff.md` in the current project so a new session can resume
 from it without this conversation (SPEC.md R11).
 
-1. Read the current `.agent/handoff.md`, if there is one.
+1. Read the current `.agent/handoff.md`, if there is one. In a linked worktree, use the one in the main checkout (the first path `git worktree list` prints): the worktree will be removed.
 2. Rewrite it as a snapshot of now, not a log, in this shape:
 
    ```markdown
@@ -37,4 +37,4 @@ from it without this conversation (SPEC.md R11).
    explains anything; keep decisions while they still constrain the work.
 5. Make sure `.agent/` is ignored by git (`git check-ignore .agent/handoff.md`);
    if not, add `.agent/` to `.git/info/exclude`, never to `.gitignore`.
-6. Answer with the `## Next` list only.
+6. Answer with the `## Next` list only. If the task is finished, suggest `/close-task`.
