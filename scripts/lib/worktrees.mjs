@@ -45,6 +45,11 @@ export function closeCheck(dir, { repo = null, findMerged = mergedPr } = {}) {
   const changed = status.filter((line) => !line.startsWith("!! ")).map((line) => line.slice(3));
   if (changed.length) blockers.push(`uncommitted changes: ${changed.join(", ")}`);
 
+  // git shows a worktree inside this one as one ignored folder, and would delete it too.
+  const linked = gitDir !== commonDir;
+  const inside = linked ? linkedWorktrees(path).filter((other) => other.path.startsWith(`${path}/`)) : [];
+  if (inside.length) blockers.push(`other worktrees inside it: ${inside.map((other) => other.path).join(", ")}`);
+
   let merged = null;
   let lookupFailed = false;
   try {
@@ -57,7 +62,7 @@ export function closeCheck(dir, { repo = null, findMerged = mergedPr } = {}) {
     const doubt = lookupFailed ? "; GitHub could not be read, so a merge cannot be ruled out" : "";
     blockers.push(`${local} commit(s) neither on a remote nor in a merged pull request${doubt}`);
   }
-  return { path, main: dirname(commonDir), linked: gitDir !== commonDir, branch, head, merged, blockers, ignored };
+  return { path, main: dirname(commonDir), linked, branch, head, merged, blockers, ignored };
 }
 
 /** The check as text. */

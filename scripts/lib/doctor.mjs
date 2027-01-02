@@ -4,7 +4,7 @@
 // .agent/handoff.md (only its length) and .claude-plugin/plugin.json (to
 // recognise agent-kit itself); it never opens secret files (SPEC.md R1.2). A project it cannot read is shown as such.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { MAX_CHARS } from "../../hooks/handoff.mjs";
 import { linkedWorktrees } from "./worktrees.mjs";
 
@@ -45,17 +45,24 @@ export function specLocation(dir) {
   return root ? "SPEC.md" : null;
 }
 
+const WORKTREE = /\/worktrees\/[^/]+$/;
+
+/** Where the project's git data is: its .git folder, or what its .git file points at (a worktree or a separate git dir). */
+function gitDir(dir) {
+  if (!isFile(join(dir, ".git"))) return join(dir, ".git");
+  const target = /gitdir:\s*(.+)/.exec(readFileSync(join(dir, ".git"), "utf8"))?.[1]?.trim();
+  return resolve(dir, target ?? ".git");
+}
+
 /** The common git dir of the repository a linked worktree belongs to, or null for anything else. */
 function worktreeOwner(dir) {
-  if (!isFile(join(dir, ".git"))) return null;
-  // A worktree: .git is a file pointing at its git dir, inside the common one.
-  const gitdir = /gitdir:\s*(.+)/.exec(readFileSync(join(dir, ".git"), "utf8"))?.[1]?.trim();
-  return gitdir && /\/worktrees\/[^/]+$/.test(gitdir) ? resolve(dir, gitdir.replace(/\/worktrees\/[^/]+$/, "")) : null;
+  const target = gitDir(dir);
+  return WORKTREE.test(target) ? target.replace(WORKTREE, "") : null;
 }
 
 /** The text of the repository's git config, or null. */
 function gitConfig(dir) {
-  const config = join(worktreeOwner(dir) ?? join(dir, ".git"), "config");
+  const config = join(gitDir(dir).replace(WORKTREE, ""), "config");
   return isFile(config) ? readFileSync(config, "utf8") : null;
 }
 
@@ -120,9 +127,11 @@ export function inspect(dir, { now = Date.now(), staleDays = 14 } = {}) {
 function belongsToSibling(dir, folder) {
   try {
     const owner = worktreeOwner(dir);
-    return owner !== null && realpathSync(dirname(dirname(owner))) === realpathSync(folder);
+    if (owner === null || basename(owner) !== ".git") return false;
+    const project = dirname(realpathSync(owner));
+    return dirname(project) === realpathSync(folder) && !basename(project).startsWith(".");
   } catch {
-    return false; // its repository is gone: keep the row, so it is not hidden
+    return false; // its repository was moved or deleted: keep the row, so it is not hidden
   }
 }
 

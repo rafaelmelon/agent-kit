@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -165,4 +165,34 @@ test("linkedWorktrees leaves out the main checkout and reports a detached HEAD",
   const { app, copy } = setup(t);
   git(copy, "checkout", "-q", "--detach");
   assert.deepEqual(linkedWorktrees(app), [{ path: copy, head: git(app, "rev-parse", "HEAD"), branch: null }]);
+});
+
+test("AC-KIT-048: a worktree with another one inside is blocked, because git would delete both", (t) => {
+  const { app, copy } = setup(t);
+  const inner = join(copy, ".claude", "worktrees", "inner");
+  git(copy, "worktree", "add", "-q", inner, "-b", "feat/inner");
+  writeFileSync(join(inner, "work.txt"), "unsaved");
+  assert.deepEqual(closeCheck(copy, none).blockers, [`other worktrees inside it: ${inner}`]);
+  assert.deepEqual(closeCheck(app, none).blockers, [], "the main checkout holds them by design");
+});
+
+const doctorRows = (folder) => JSON.parse(spawnSync("node", [KIT, "doctor", folder, "--json"], { encoding: "utf8" }).stdout);
+
+test("AC-KIT-052: a worktree stays visible when its project was moved away or is not listed", (t) => {
+  const { root, workspace, app } = setup(t);
+  git(app, "worktree", "add", "-q", join(workspace, "app-b"), "-b", "feat/b");
+  renameSync(app, join(workspace, ".app"));
+  git(join(workspace, ".app"), "worktree", "repair", join(workspace, "app-b"));
+  assert.deepEqual(doctorRows(workspace).map((row) => row.name), ["app-b"], "its project is a hidden folder");
+  renameSync(join(workspace, ".app"), join(root, "moved"));
+  assert.deepEqual(doctorRows(workspace).map((row) => row.name), ["app-b"], "its project is gone");
+});
+
+test("doctor still reads the remote of a repository with a separate git dir", (t) => {
+  const { root } = setup(t);
+  const folder = join(root, "separate");
+  mkdirSync(join(folder, "app"), { recursive: true });
+  git(join(folder, "app"), "init", "-q", `--separate-git-dir=${join(root, "data.git")}`);
+  git(join(folder, "app"), "remote", "add", "origin", "git@github.com:someone/app.git");
+  assert.equal(doctorRows(folder)[0].repo, "someone/app");
 });

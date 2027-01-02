@@ -15,13 +15,18 @@ export const HOOK_LIMIT = 9900;
 
 /** Keeps the handoff and the project's worktrees out of git in this clone only, through .git/info/exclude. */
 export function ensureExcluded(cwd) {
-  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  let top = cwd;
+  const git = (...args) => execFileSync("git", args, { cwd: top, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   try {
-    git("rev-parse", "--is-inside-work-tree");
+    // From the root: `.claude/worktrees/` is anchored there, so a subfolder would never match it.
+    top = git("rev-parse", "--show-toplevel").replace(/\n$/, "");
   } catch {
     return "not-a-repo";
   }
+  const exclude = resolve(top, git("rev-parse", "--git-path", "info/exclude").trim());
+  const written = existsSync(exclude) ? readFileSync(exclude, "utf8").split("\n") : [];
   const missing = [".agent/", ".claude/worktrees/"].filter((folder) => {
+    if (written.includes(folder)) return false; // check-ignore fails when the folder is behind a symbolic link
     try {
       git("check-ignore", "-q", `${folder}x`);
       return false;
@@ -30,7 +35,6 @@ export function ensureExcluded(cwd) {
     }
   });
   if (!missing.length) return "already";
-  const exclude = resolve(cwd, git("rev-parse", "--git-path", "info/exclude").trim());
   appendFileSync(exclude, `\n# agent-kit: session handoff and worktrees, local only (SPEC R8.3, R11)\n${missing.join("\n")}\n`);
   return "added";
 }

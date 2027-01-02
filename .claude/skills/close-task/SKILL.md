@@ -21,16 +21,16 @@ To pause work that goes on later, use `/handoff` instead.
    ```
 
    - It prints `BLOCKED`: stop. Say what it found and what would clear it. Do not commit, push or discard anything to get past it unless the user asks.
-   - An open pull request also means the task is not finished: say so and stop, unless the user wants to close it anyway.
+   - An open pull request (`gh pr view <branch>`) also means the task is not finished: say so and stop, unless the user wants to close it anyway.
    - Look for programs still running from the worktree, such as a dev server. Stop only those this session started.
 2. **Save the state.** Update `.agent/handoff.md` of the main checkout as `/handoff` describes. If the worktree has an `.agent/` of its own, move what still matters there first.
 3. **Ask once.** Name everything that would go, and wait for a yes:
-   - the worktree, by its full path, and every ignored file the check listed (they are deleted for good; group them by folder);
+   - the worktree, by its full path, and every ignored file the check listed (they are deleted for good; group them by folder, and look inside a folder before you call it harmless);
    - the local branch, only if the check printed `merged:`;
    - the session, by its title.
 
    Approval of the plan, or a "go ahead" from before this question, is not a yes.
-4. **Remove the worktree,** only after that yes, from the main checkout. Run the check again first: another session may have written there.
+4. **Remove the worktree,** only after that yes, from the main checkout. Run the check again first: another session may have written there. If it lists anything you did not show in step 3, ask again.
 
    ```bash
    git -C <main-checkout> worktree remove <worktree>

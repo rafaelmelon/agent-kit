@@ -73,7 +73,8 @@ git checkout -b feat/movie-add-watchlist
 ```
 
 When another agent or task is already running in the same repo, use a
-worktree instead of switching branches (`SPEC.md` R8.3):
+worktree instead of switching branches (`SPEC.md` R8.3). Run this in the main
+checkout: from inside a worktree it would put one inside the other.
 
 ```bash
 git fetch --prune

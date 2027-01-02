@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -99,4 +99,19 @@ test("AC-KIT-050: .claude/worktrees/ stays out of git status, also where .agent/
   assert.equal(ensureExcluded(app), "already");
   git(app, "worktree", "add", "-q", join(app, ".claude", "worktrees", "a"), "-b", "feat/a");
   assert.equal(git(app, "status", "--porcelain"), "");
+});
+
+test("AC-KIT-050: the exclude lines are written once, also from a subfolder or with .claude behind a symbolic link", (t) => {
+  const root = folder(t);
+  const count = (app) => readFileSync(join(app, ".git", "info", "exclude"), "utf8").split("\n").filter((line) => line === ".claude/worktrees/").length;
+  const app = project(root, "app");
+  mkdirSync(join(app, "packages"));
+  const linked = project(root, "linked");
+  mkdirSync(join(root, "shared"));
+  symlinkSync(join(root, "shared"), join(linked, ".claude"));
+  for (let i = 0; i < 3; i += 1) {
+    ensureExcluded(join(app, "packages"));
+    ensureExcluded(linked);
+  }
+  assert.deepEqual([count(app), count(linked)], [1, 1]);
 });
