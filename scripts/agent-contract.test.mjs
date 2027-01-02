@@ -217,7 +217,7 @@ test("README.md counts the agents and skills that exist, and every command in it
   const skills = list("skills");
   assert.match(readme, new RegExp(`There are ${list("agents").length} agents and ${skills.length} skills in total`));
   const commands = [...section(readme, "## Commands").matchAll(/\| `\/([\w-]+)/g)].map((m) => m[1]);
-  assert.equal(commands.length, 7);
+  assert.equal(commands.length, 8);
   assert.deepEqual(commands.filter((name) => !skills.includes(name)), []);
 });
 

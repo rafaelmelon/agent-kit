@@ -66,13 +66,14 @@ Two optional steps:
 |------|---------|--------------|
 | Idea | `/interview-me` | Asks one question at a time and writes the issue |
 | Plan | `/plan-issue <n>` | A minimal plan, with a test per acceptance criterion |
-| Review | `/review-pr <n>` | A review in a fresh session, with proof |
+| Review | `/review-pr <n>` | A review by a subagent with fresh context, with proof |
 | Fix | `/fix-review <n>` | Closes one round of findings and replies to each |
 | Ship | `/deploy` | Preview, your confirmation, production, then a log check |
 | Document | `/update-spec` | Brings the project spec in line with the code |
 | Pause | `/handoff` | Saves where you are for the next session |
+| Close | `/close-task` | Checks for unsaved work, then removes the worktree and archives the session, if you agree |
 
-There are 4 agents and 14 skills in total. Besides the commands, they cover
+There are 4 agents and 15 skills in total. Besides the commands, they cover
 debugging, choosing the right test, checking an API against its current docs,
 challenging a risky decision, Supabase and Vercel.
 
@@ -100,8 +101,8 @@ agent  > Branch feat/movie-add-watchlist. Type check, lint and tests pass.
          Open the pull request?
 you    > Yes.
 
-         (new session)
 you    > /review-pr 57
+         (a reviewer that has not seen this conversation)
 agent  > 1 blocking finding, confirmed by a failing test. 2 suggestions.
 you    > /fix-review 57
 ```
@@ -123,7 +124,7 @@ network calls.
 | Before a commit | Blocks the ways around git hooks, and commits that lower the quality bar |
 | Before a file or shell command | Blocks access to secret `.env` files |
 | Before a Supabase command | Asks you first if it can write to a remote database |
-| When a session starts | Loads `.agent/handoff.md`, and keeps `.agent/` out of git through `.git/info/exclude` |
+| When a session starts | Loads `.agent/handoff.md`, or lists the projects if the folder only holds projects. Keeps `.agent/` and `.claude/worktrees/` out of git through `.git/info/exclude` |
 | Before a compaction | Tells the summary to keep what the handoff needs |
 
 **MCP servers.** They connect the agent to other tools. Claude Code starts all

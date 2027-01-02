@@ -117,6 +117,8 @@ test("AC-KIT-011: a title cannot inject a link into the digest", () => {
     prs: [{ repo: "a/b", number: 1, title: evil, url: "https://github.com/a/b/pull/1", days: 2, isDraft: false }],
     failing: [{ repo: "a/b", branch: "main", conclusion: "failure", url: "https://github.com/a/b/actions/runs/1", displayTitle: `${evil}\nnext line` }],
     stale: [{ name: evil, days: 20, url: null }],
+    merged: [],
+    noRemote: [],
     unreadable: [],
     repos: 1,
     staleDays: 14,

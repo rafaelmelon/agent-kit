@@ -86,15 +86,16 @@ read templates through the hook-approved paths instead.
 | Type | Name | Use |
 |------|------|-----|
 | Workflow skill | `/plan-issue <n>` | Plan from a GitHub Issue |
-| Workflow skill | `/review-pr <n>` | Independent PR review; blocking findings proven by a failing test |
+| Workflow skill | `/review-pr <n>` | PR review by one subagent with fresh context; blocking findings proven by a failing test |
 | Workflow skill | `/fix-review <n>` | Close one review round |
 | Workflow skill | `/update-spec` | Sync the project spec after a feature |
 | Workflow skill | `/handoff` | Rewrite the project's session handoff (SPEC R11) |
+| Workflow skill | `/close-task` | Check for unsaved work, then remove the worktree and archive the session, after your yes (SPEC R11.8) |
 | Agent | `plan-agent`, `build-agent`, `spec-divergence-agent`, `prod-logs-check` | Workflow roles |
 | Tooling skill | `vercel`, `supabase`, `test-rules` | Tooling and test guidance |
 | Hook | `block-env-access` | Denies reads, edits and shell commands that touch `.env` files (see [Secret files](#secret-files)) |
 | Hook | `ask-remote-db` | Asks you before a Supabase CLI command that can write to a remote database (see [Remote databases](#remote-databases)) |
-| Hook | `load-handoff` | At session start, hands the session `.agent/handoff.md` (over about 9,900 characters, an order to read it plus its Next and Resume) and keeps `.agent/` out of git (SPEC R11). After a compaction, it first asks the session to bring the handoff up to date |
+| Hook | `load-handoff` | At session start, hands the session `.agent/handoff.md` (over about 9,900 characters, an order to read it plus its Next and Resume) and keeps `.agent/` and `.claude/worktrees/` out of git (SPEC R8.3, R11). In a linked worktree it uses the main checkout's handoff; in a folder that only holds projects it lists them instead. After a compaction, it first asks the session to bring the handoff up to date |
 | Hook | `git-hook` | Denies every way to skip the git hooks that it can read (see [Skipping hooks](#skipping-hooks)), and runs the commit guard on every `git commit` (SPEC R8.10) |
 | Hook | `compact-handoff` | Before a compaction, tells the summary to keep everything `.agent/handoff.md` needs. Never blocks |
 
@@ -115,8 +116,8 @@ pinned model IDs, so they follow new releases without edits. `inherit` means
 Only `prod-logs-check` uses `haiku`, on purpose: it reads and counts log lines,
 and every other role produces a judgement the user acts on. To change a tier,
 edit the agent's frontmatter and bump the plugin version. A cheaper session
-also downgrades the `inherit` roles. `/review-pr` is a skill, so it runs on the
-session's own model.
+also downgrades the `inherit` roles. `/review-pr` starts a general-purpose subagent, which
+runs on the session's own model.
 
 Workflow skills run when you type `/<name>`, and the model may also start one
 when your request matches its description (Cursor does the same). So every

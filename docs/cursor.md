@@ -42,6 +42,7 @@ project, and from `~/.cursor/skills/` for every project. Run them as:
 /review-pr 15
 /fix-review 15
 /handoff
+/close-task
 /bootstrap-project
 /interview-me
 /deploy
@@ -52,7 +53,7 @@ To have the workflows in every project, link their skill folders once
 
 ```bash
 mkdir -p ~/.cursor/skills
-for name in plan-issue review-pr fix-review update-spec handoff bootstrap-project interview-me deploy; do
+for name in plan-issue review-pr fix-review update-spec handoff close-task bootstrap-project interview-me deploy; do
   ln -s <path-to-agent-kit>/.claude/skills/$name ~/.cursor/skills/$name
 done
 ```

@@ -1,18 +1,13 @@
 // kit digest: one Markdown page about every GitHub project in a workspace
-// folder: open pull requests, failing CI on the default branch and stale
-// handoffs, with full URLs (SPEC.md R10.3). It reads GitHub through the `gh`
+// folder: open pull requests, failing CI on the default branch, stale handoffs,
+// worktrees whose pull request is merged and repositories with no remote, with
+// full URLs (SPEC.md R10.3). It reads GitHub through the `gh`
 // CLI only (read-only commands); no model is involved.
-import { execFileSync } from "node:child_process";
 import { scan } from "./doctor.mjs";
+import { gh, mergedPr } from "./worktrees.mjs";
 
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
 const DAY = 24 * 60 * 60 * 1000;
-
-/** Runs `gh` and returns its JSON output. Throws when gh fails or prints something else. */
-function gh(args) {
-  const out = execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
-  return JSON.parse(out);
-}
 
 /** What one repository shows: its open PRs and the last run on its default branch. */
 export function readRepo(repo) {
@@ -23,10 +18,10 @@ export function readRepo(repo) {
 }
 
 /** Collects the digest's data for every project folder in `folder`. */
-export function collect(folder, { staleDays = 14, now = Date.now(), read = readRepo } = {}) {
+export function collect(folder, { staleDays = 14, now = Date.now(), read = readRepo, findMerged = mergedPr } = {}) {
   const rows = scan(folder, { staleDays, now });
   const repos = [...new Set(rows.map((r) => r.repo).filter(Boolean))].sort();
-  const report = { prs: [], failing: [], unreadable: [], stale: [], repos: repos.length, staleDays };
+  const report = { prs: [], failing: [], unreadable: [], stale: [], merged: [], noRemote: [], repos: repos.length, staleDays };
   for (const repo of repos) {
     try {
       const { prs, branch, run } = read(repo);
@@ -37,6 +32,16 @@ export function collect(folder, { staleDays = 14, now = Date.now(), read = readR
     }
   }
   for (const row of rows) {
+    if (row.noRemote) report.noRemote.push(row.name);
+    for (const worktree of report.unreadable.includes(row.repo) ? [] : row.worktrees) {
+      try {
+        const pr = findMerged(row.repo, worktree);
+        if (pr) report.merged.push({ repo: row.repo, path: worktree.path, number: pr.number, url: pr.url });
+      } catch {
+        report.unreadable.push(row.repo);
+        break;
+      }
+    }
     if (row.handoffAge !== null && row.handoffAge > staleDays) {
       report.stale.push({ name: row.name, days: row.handoffAge, url: row.repo ? `https://github.com/${row.repo}` : null });
     }
@@ -62,6 +67,8 @@ export function formatDigest(report, date = new Date().toISOString().slice(0, 10
     ...section("Open pull requests", prs),
     ...section("Failing CI on the default branch", failing),
     ...section("Stale handoffs", stale),
+    ...section("Worktrees already merged", report.merged.map((w) => `- ${text(w.path)}: [${w.repo}#${w.number}](${w.url}) is merged`)),
+    ...section("Repositories with no remote", report.noRemote.map((name) => `- ${text(name)}: git keeps it only on this computer`)),
   ];
   if (report.unreadable.length) {
     lines.push(...section("Not readable", report.unreadable.map((r) => `- [${r}](https://github.com/${r}): \`gh\` could not read it (no access, or offline)`)));

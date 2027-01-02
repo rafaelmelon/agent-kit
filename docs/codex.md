@@ -15,6 +15,7 @@ When working with Codex:
    - `update-spec`
    - `review-pr <number>`
    - `fix-review <number>`
+   - `close-task`
 4. Keep project-specific knowledge in the project repo, not in this toolkit.
 
 ## Codex Behavior Contract
@@ -46,7 +47,8 @@ snapshot-style spec updates before applying them.
 ```
 
 ```text
-Run the agent-kit review-pr workflow for PR 15.
+Run the agent-kit review-pr workflow for PR 15, in one subagent with fresh context
+(or in a fresh session if subagents are not available).
 Review against the linked issue acceptance criteria, project spec, and SPEC.md.
 Lead with findings and include file/line references.
 ```
