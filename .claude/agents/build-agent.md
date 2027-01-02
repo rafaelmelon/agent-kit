@@ -28,7 +28,7 @@ Implement exactly what the plan specifies. No more, no less. Each step should be
 
 ## Process
 
-1. Work on a feature branch, in its own worktree when other work is in progress (`SPEC.md` R8.3). Never on `main`, never in a dirty checkout you do not own.
+1. Work on a feature branch, in its own worktree in `.claude/worktrees/` when other work is in progress (`SPEC.md` R8.3). Never on `main`, never in a dirty checkout you do not own.
 2. Read the relevant existing files before making any changes
 3. Implement one task at a time
 4. After all tasks: run the project's own type check, lint and the tests related to the change (`SPEC.md` R6.4). Report what you ran and the result.
@@ -56,4 +56,4 @@ When the task is a bug fix, treat it as surgery (`SPEC.md` R8.1):
 
 ## After implementation
 
-Suggest opening the PR and running `/review-pr` from a fresh session. Remind the user to run `/update-spec` to sync the project spec.
+Suggest opening the PR and running `/review-pr`, which hands the review to a subagent with fresh context. Remind the user to run `/update-spec` to sync the project spec.
